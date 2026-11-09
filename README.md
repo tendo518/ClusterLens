@@ -66,6 +66,7 @@ just build /absolute/releases/clusterlens
 - 系统 / GPU / 进程快照、节点详情、历史统计和 CSV；未知 / 离线指标保留 NULL。
 - GPU 数据源逐节点可选，默认优先 NVIDIA-SMI；DCGM 节点额外展示受支持的活跃度、带宽、ECC / XID 等当前指标，见 [GPU 数据源](docs/gpu-metrics.md)。
 - 六种配色、明暗 / 系统模式、首屏外观、个人偏好、置顶、筛选后分页、键盘与移动导航。
+- 保留同源部署；可离线导出独立静态前端，运行时配置固定后端或允许连接切换，各中心的 token / 收藏隔离，见[独立前端部署](docs/frontend-deployment.md)。
 - viewer 与每个节点使用独立令牌；主机身份绑定、时间窗口、UUID 去重、请求体上限、持久化后确认。
 - 采用可信内网下的简单 localStorage 登录持久化，支持跨标签退出、旧会话迁移、401 清除和网络故障保留。它不是服务端会话 / Cookie 系统；同源脚本和共享浏览器使用者可访问凭据。
 - 登录前只有公共页面 / 资源 / 最小健康信息，没有真实指标或令牌。展示文本转义，品牌图片只接受受限 PNG / 应用生成图标。
@@ -86,7 +87,7 @@ just schemas           # 导出 contracts/*.schema.json
 
 - [运行架构](docs/architecture.md) / [目录与构建](docs/project-layout-plan.md)
 - [配置参考](docs/configuration.md) / [GPU 数据源](docs/gpu-metrics.md) / [使用指南](docs/user-guide.md)
-- [通信契约](docs/protocols.md) / [发布与集成](docs/integration.md)
+- [通信契约](docs/protocols.md) / [发布与集成](docs/integration.md) / [独立前端部署](docs/frontend-deployment.md)
 - [重构计划与完成决策](docs/architecture-plan.md) / [机器可读契约](contracts/README.md)
 
 Ansible 位于独立管理仓库，通过固定 submodule 版本和公开接口集成。Node.js 节点上报程序与 Caddy 仍是按需求另行立项的可选扩展，本轮没有创建占位实现，也没有在生产部署任何重构代码。

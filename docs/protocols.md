@@ -8,7 +8,7 @@
 
 | 调用方 → 被调用方 | 当前通道 | 身份 / 数据边界 |
 | --- | --- | --- |
-| 浏览器 → 中心 | 同源 HTTP GET，JSON / CSV | viewer Bearer；只读监控接口 |
+| 浏览器 → 中心 | 默认同源 HTTP GET；可显式配置跨源 HTTP(S)，JSON / CSV | viewer Bearer；只读监控接口 |
 | 节点上报程序 → 中心 | HTTP(S) POST JSON | 每节点独立 Bearer，只能上报配置中的自身身份 |
 | HTTP 适配器 → 业务服务 | 进程内 Python 调用 | 已解析的参数 / JSON；业务不依赖请求对象 |
 | 业务服务 → Store | 进程内调用，SQLite 事务 | 规范化快照与聚合查询，不传 HTTP 状态码 |
@@ -24,6 +24,7 @@
 - 浏览器验证成功后在 localStorage 保存 viewer token，后续请求使用 `Authorization: Bearer <token>`；不把 token 放 URL 或 Cookie。
 - viewer 令牌不能上报数据，节点上报令牌不能读取监控数据。
 - `GET /healthz` 仅返回 `{"status":"ok"}`，不证明所有节点在线。
+- `GET /clusterlens-config.json` 是公开、无凭据的前端启动配置。一体部署固定为同源；独立站点的地址 / 切换配置由静态托管提供，见[独立前端部署](frontend-deployment.md)。
 - `GET /api/overview` 返回 hosts、mode、demo、interval、stale_after、retention_days、collecting、last_cycle、server_time。
 - `GET /api/runtime` 供安装器确认 application、version、pid、release_id；始终要求 viewer 身份，即使 demo 的其他读取允许无令牌。没有文件路径、凭据或数据库内容。
 - `GET /api/history` 返回 start、end、bucket_seconds、points、stats、aggregate、busy_threshold、sample_interval。
@@ -32,6 +33,8 @@
 历史查询参数为 start / end（Unix 秒）和可选 host（中心节点名称）。默认最近一小时，区间 `[start, end)`，最长 31 天，end 不超过中心当前时间 60 秒；必须是有限数值，start 不为负，end 大于 start。重复参数取第一个非空值，空值视为省略；这一行为在替换框架时不能无意改成取最后一个值。
 
 HEAD 对相同资源返回 GET 的状态和头部，但不发送响应体。当前响应包含 `Cache-Control: no-store`、nosniff、no-referrer、CSP 与禁止嵌入头。JSON 错误统一为 `{"error":"说明"}`：viewer 鉴权失败为 401，参数无效为 400，接口 / 页面不存在为 404，内部错误为 500。`/api/` 下的 GET 先检查 viewer 鉴权，再判断接口是否存在。
+
+跨域默认关闭，仅 `cors_origins` 中的明确前端来源可读取四个 viewer API；允许 GET / HEAD / 预检和 Authorization，不启用 Cookie 凭据，不开放节点上报。CORS 预检由中间件处理，失败可返回纯文本 400；它不是 JSON 业务错误，也不代表获得 API 权限。
 
 浏览器 UI 行为见[使用指南](user-guide.md)。TypeScript 前端只通过这些 API 通信，不直接读取 SQLite、server.json 或后端源码。普通轮询不保存令牌；`hqlab-monitor-auth-revision` 是无秘密的变更标记，不是服务器会话标识。
 

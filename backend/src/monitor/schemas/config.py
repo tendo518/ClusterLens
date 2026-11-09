@@ -4,6 +4,7 @@ from typing import Annotated
 
 from pydantic import Field, field_validator, model_validator
 
+from ..frontend import origins
 from .common import Token, WireModel, described, integer, invalid, version
 from .ui import UIConfig
 
@@ -38,6 +39,9 @@ class ConfigHost(WireModel):
 class ServerConfig(WireModel):
     version: version(VERSION_ERROR)
     ui: UIConfig = Field(default_factory=UIConfig)
+    cors_origins: described(
+        Annotated[list[str], Field(max_length=32)], "CORS 来源配置无效"
+    ) = Field(default_factory=list)
     interval: integer("配置 interval 应为 5—3600 秒", 5, 3600) = 30
     stale_after: integer(
         "stale_after 应不少于 30 秒且不少于两倍采样间隔", 30, 86400
@@ -49,6 +53,14 @@ class ServerConfig(WireModel):
     hosts: described(
         Annotated[list[ConfigHost], Field(min_length=1)], "配置 hosts 必须是非空列表"
     )
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def viewer_origins(cls, value):
+        try:
+            return origins(value)
+        except ValueError:
+            invalid("CORS 来源配置无效（只允许明确的 HTTP(S) origin）")
 
     @model_validator(mode="before")
     @classmethod

@@ -1,10 +1,13 @@
 // Real-DOM inspector refresh regressions, also reused by browser-smoke.mjs.
-// Standalone: npm run test:detail (Chrome/Chromium; no server/network).
+// Standalone: npm run test:detail (Chrome/Chromium; loopback document origin,
+// API/config fetches are fixtures, no backend, SSH or external network).
 // MONITOR_TEST_SOURCE=1 renders a write:false in-memory test bundle and public
 // markup/CSS, leaving production dist and its build receipt untouched.
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {mkdtempSync, readFileSync} from "node:fs";
+import {createServer} from "node:http";
+import {setTimeout as sleep} from "node:timers/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
@@ -132,7 +135,7 @@ export async function checkDetailDCGM({evaluate, trigger, overview, capture}) {
 }
 
 async function standalone() {
-  let chrome, socket;
+  let chrome, socket, originServer;
   const pending = new Map();
   try {
     chrome = spawn(process.env.CHROME || "google-chrome", ["--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run", "--no-proxy-server", "--remote-debugging-port=0", `--user-data-dir=${mkdtempSync(join(tmpdir(), "hqlab-detail-"))}`, "about:blank"], {stdio:["ignore", "pipe", "pipe"]});
@@ -184,7 +187,14 @@ async function standalone() {
       const bundles = await build({configFile:false, envDir:false, envPrefix:[], publicDir:false, logLevel:"silent", build:{write:false, minify:false, target:"es2022", lib:{entry:fileURLToPath(new URL("../src/app.ts", import.meta.url)), formats:["iife"], name:"Monitor"}}});
       app = bundles[0].output.find(output => output.type === "chunk").code;
     } else app = asset("app.js");
-    // Load the actual markup and CSS without resolving any URLs or starting a server.
+    // A real loopback origin is required for origin-bound configuration/storage.
+    // This server only creates a document; all application fetches remain mocked.
+    originServer = createServer((_, response) => {response.setHeader('Content-Type','text/html');response.end('<!doctype html><html><head></head><body></body></html>');});
+    await new Promise(resolve => originServer.listen(0, '127.0.0.1', resolve));
+    const origin = `http://127.0.0.1:${originServer.address().port}`;
+    await cdp('Page.navigate', {url:origin});
+    while (!await evaluate(`location.origin===${JSON.stringify(origin)} && document.readyState==='complete'`)) await sleep(20);
+    // Load the actual markup and CSS without resolving application URLs.
     const html = asset("index.html").replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "").replace(/<link\b[^>]*>/g, "")
       .replace("</head>", `<style>${asset("styles.css")}\n${asset("palettes.css")}</style></head>`);
     const {frameTree} = await cdp("Page.getFrameTree");
@@ -193,9 +203,9 @@ async function standalone() {
     const host = {name:"focus-fixture", address:"127.0.0.1", groups:[], status:"online", system:{}, checked_at:now, gpus:[0, 1].map(index => ({index,name:"GPU fixture",utilization:20,memory_total_mb:10000,memory_used_mb:2000,processes:[{pid:100+index,user:"fixture",name:"python",memory_mb:20}]}))};
     const overview = {hosts:[host], demo:true, interval:15, retention_days:30, server_time:now, last_cycle:1};
     const history = {aggregate:{}, points:[], stats:[], start:now-3600, end:now};
-    await evaluate(`window.setInterval=(fn,ms)=>{if(ms===5000) window.overviewTimer=fn;return 0;};window.fetch=async path=>new Response(JSON.stringify(String(path).startsWith('/api/overview')?${JSON.stringify(overview)}:${JSON.stringify(history)}),{status:200});`);
+    await evaluate(`window.setInterval=(fn,ms)=>{if(ms===5000) window.overviewTimer=fn;return 0;};window.fetch=async path=>new Response(JSON.stringify(String(path)==='/clusterlens-config.json'?{}:String(path).startsWith('/api/overview')?${JSON.stringify(overview)}:${JSON.stringify(history)}),{status:200});`);
     await evaluate(app);
-    await evaluate("(async()=>{while(document.querySelector('#refresh-button').disabled) await new Promise(resolve=>setTimeout(resolve,10));document.querySelector('.gpu-tile[data-gpu=\"1\"]').click();})()");
+    await evaluate("(async()=>{const deadline=performance.now()+10000;while(!document.querySelector('.gpu-tile[data-gpu=\"1\"]') || document.querySelector('#refresh-button').disabled) {if(performance.now()>deadline) throw new Error('Inspector fixture did not initialize');await new Promise(resolve=>setTimeout(resolve,10));}document.querySelector('.gpu-tile[data-gpu=\"1\"]').click();})()");
     // Native dialog.close queues its event. Reopening in the same task must not
     // let that old event clear the newly selected node (no application globals).
     await evaluate(`(async()=>{
@@ -231,7 +241,7 @@ async function standalone() {
     console.log("PASS: inspector filter/pin focus and scroll survive refresh and queued close/reopen; DCGM snapshot fields preserve zero/unknown, escaping and responsive layout; process coverage/filter states stay truthful; NVIDIA-SMI omits advanced fields; offline/pending hide stale metrics.");
   } finally {
     for (const {timeout} of pending.values()) clearTimeout(timeout);
-    socket?.close(); chrome?.kill("SIGTERM");
+    socket?.close(); chrome?.kill("SIGTERM"); originServer?.close();
   }
 }
 

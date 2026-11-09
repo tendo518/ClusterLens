@@ -2567,7 +2567,11 @@ dialog::backdrop {
   color:var(--text);
 }
 
-.auth-dialog input {
+.backend-address,.backend-notice {overflow-wrap:anywhere;}
+#connection-fields {display:grid;gap:9px;min-width:0;}
+.auth-dialog {max-height:90vh;overflow:auto;}
+.auth-dialog select {max-width:100%;min-width:0;}
+.auth-dialog input,.auth-dialog select {
   background:var(--surface);
   color:var(--text);
   width:100%;

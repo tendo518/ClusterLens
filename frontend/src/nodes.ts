@@ -7,7 +7,7 @@ import {
   pinnedHosts,
   processCoverage,
 } from "./selectors.ts";
-import { savePinnedHosts } from "./preferences.ts";
+import { savePinnedHosts, type StorageProvider } from "./preferences.ts";
 import { nowSeconds } from "./state.ts";
 import {
   ago as elapsed,
@@ -24,6 +24,7 @@ import {
 export function createNodesView(
   state: AppState,
   toast: (message: string) => void,
+  storage: StorageProvider = () => localStorage,
 ) {
   const ago = (ts: unknown) => elapsed(ts, nowSeconds(state));
   function renderNodes() {
@@ -90,7 +91,7 @@ export function createNodesView(
     state.pinned = pinning
       ? [...state.pinned, name]
       : state.pinned.filter((value) => value !== name);
-    const saved = savePinnedHosts(() => localStorage, state.pinned);
+    const saved = savePinnedHosts(storage, state.pinned);
     renderPinnedNodes();
     syncPinButtons();
     toast(
