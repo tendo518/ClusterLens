@@ -1,4 +1,4 @@
-"""Public project CLI: python3 -m project_tools {configure,build,check-config,describe}."""
+"""Public CLI for configuration, offline releases and standalone static frontend export."""
 
 import argparse
 import json
@@ -26,6 +26,11 @@ def main():
     config.add_argument("--stale-after", type=int)
     config.add_argument("--retention-days", type=int)
     config.add_argument(
+        "--cors-origins",
+        nargs="*",
+        help="明确的网页来源白名单；省略保留，空列表禁用跨域",
+    )
+    config.add_argument(
         "--ui", type=Path, help="UI JSON；省略时保留已有设置，空对象恢复应用默认"
     )
     release = commands.add_parser(
@@ -42,6 +47,13 @@ def main():
         "assets", help="装配已构建的前端到可安装运行包，不运行 Node.js"
     )
     assets.add_argument("--frontend", type=Path)
+    frontend = commands.add_parser(
+        "frontend", help="从已构建资源离线导出独立静态前端，不含令牌"
+    )
+    frontend.add_argument("--output", type=Path, required=True)
+    frontend.add_argument("--config", type=Path, help="仅含地址和开关的公开前端 JSON")
+    frontend.add_argument("--ui", type=Path)
+    frontend.add_argument("--frontend", type=Path, help="已构建的前端资源目录")
     schemas = commands.add_parser(
         "schemas", help="从应用模型导出公开 JSON Schema，不读取配置"
     )
@@ -78,6 +90,18 @@ def main():
         elif args.command == "assets":
             assemble(args.frontend)
             print("公开前端资源已装配；未读取运行配置")
+        elif args.command == "frontend":
+            from .frontend import export_frontend
+
+            export_frontend(
+                args.output,
+                json.loads(args.config.read_text()) if args.config else None,
+                load_ui(args.ui) if args.ui else None,
+                frontend=args.frontend,
+            )
+            print(
+                "独立前端已导出；运行时配置公开，不包含令牌。请配置 HTTPS 和响应安全头。"
+            )
         elif args.command == "schemas":
             from monitor.schemas import export_schemas
 
@@ -119,6 +143,7 @@ def main():
                 stale,
                 retention,
                 ui=load_ui(args.ui) if args.ui else None,
+                cors_origins=args.cors_origins,
             )
             print("配置已生成；保留已有令牌。未连接服务器，也未创建或移动数据库。")
     except (OSError, ValueError) as exc:

@@ -50,6 +50,7 @@ frontend-test:
 browser-test: assets
     npm --prefix frontend run test:browser
     npm --prefix frontend run test:detail
+    npm --prefix frontend run test:connections
 
 check:
     npm --prefix frontend run typecheck
@@ -58,4 +59,5 @@ check:
     node --check frontend/tests/workspace-navigation.mjs
     node --check frontend/tests/branding.mjs
     node --check frontend/tests/authentication.mjs
+    node --check frontend/tests/connections-browser.mjs
     node --check frontend/tests/frontend-detail.mjs

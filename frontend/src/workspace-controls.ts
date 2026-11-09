@@ -1,5 +1,9 @@
 import { $, closest, inputValue } from "./dom.ts";
-import { PIN_STORAGE_KEY, readPinnedHosts } from "./preferences.ts";
+import {
+  PIN_STORAGE_KEY,
+  readPinnedHosts,
+  type StorageProvider,
+} from "./preferences.ts";
 import type { AppState, HostStatus } from "./types.ts";
 import type { createNodesView } from "./nodes.ts";
 import type { createDetailView } from "./detail.ts";
@@ -9,6 +13,8 @@ export function bindWorkspaceControls(
   nodes: ReturnType<typeof createNodesView>,
   detail: ReturnType<typeof createDetailView>,
   renderProcesses: () => void,
+  storage: StorageProvider = () => localStorage,
+  storageKey = PIN_STORAGE_KEY,
 ) {
   $("#server-search").addEventListener("input", (event) => {
     state.search = inputValue(event).trim();
@@ -55,8 +61,8 @@ export function bindWorkspaceControls(
     renderProcesses();
   });
   window.addEventListener("storage", (event) => {
-    if (event.key !== PIN_STORAGE_KEY && event.key !== null) return;
-    state.pinned = readPinnedHosts(() => localStorage);
+    if (event.key !== storageKey && event.key !== null) return;
+    state.pinned = readPinnedHosts(storage);
     nodes.renderPinnedNodes();
     nodes.syncPinButtons();
   });

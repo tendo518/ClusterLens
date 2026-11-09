@@ -186,6 +186,7 @@ def main():
             ui=ui,
             runtime=runtime,
             assets=args.assets,
+            cors_origins=config.get("cors_origins", []),
         )
     except (ValueError, OSError, sqlite3.Error) as exc:
         parser.exit(1, f"启动失败：{exc}\n请检查 --config 指定的配置及运行环境。\n")

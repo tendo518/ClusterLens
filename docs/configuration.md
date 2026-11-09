@@ -38,6 +38,7 @@ ClusterLens 只读取显式的 JSON 与启动参数，不发现 inventory、不�
 
 - 采样 / 保留参数：显式 CLI → 现有 `server.json` → 默认值。
 - `--url` 每次必须明确提供。
+- `--cors-origins`：省略保留已有白名单；提供来源列表时替换；零个来源时重置为空列表。
 - `--ui`：提供文件时，按文件内容与应用默认值生成完整 UI；省略时保留现有 UI。传入内容为 `{}` 的 UI 文件可恢复默认展示。
 - 改变 interval 且未指定 stale-after 时，自动提高离线阈值到至少 `3 × interval + 10`。
 - 输入或现有凭据无效时拒绝替换，不静默轮换令牌。
@@ -56,6 +57,7 @@ ClusterLens 只读取显式的 JSON 与启动参数，不发现 inventory、不�
 | `viewer_token` | 16—256 位无空白可打印 ASCII；生成器使用安全随机值 |
 | `hosts` | 非空列表，含公开节点字段与逐节点 `agent_token` |
 | `ui` | 可选公开展示对象，省略字段使用下表默认值 |
+| `cors_origins` | 可选，默认 `[]`；最多 32 个明确 HTTP(S) 前端 origin，仅开放只读 viewer API 的跨域访问 |
 
 所有节点上报令牌必须彼此不同，并与 viewer 令牌不同。
 
@@ -69,6 +71,8 @@ ClusterLens 只读取显式的 JSON 与启动参数，不发现 inventory、不�
 `--check-config` 校验并返回简短 JSON，不创建 Store / DB、不监听端口。未显式传 `--db` 时，状态放在 `$XDG_STATE_HOME/clusterlens` 或 `~/.local/state/clusterlens`，demo / live 使用不同文件；不写入 site-packages。`--assets DIRECTORY` 仅显式覆盖静态资源，默认使用 wheel 包资源。
 
 监听地址、端口和数据库路径属于启动参数，不是 server.json 字段。默认只监听本机；非本机监听必须有有效访问令牌。环境变量 `CLUSTERLENS_VIEWER_TOKEN` 可覆盖 viewer 令牌，服务部署应避免意外继承它。演示和真实模式禁止共用数据库；应用不自动迁移、合并或清理其他数据库。
+
+独立静态前端使用另外的公开 `clusterlens-config.json`，不能放 token；固定后端、连接切换、CORS / CSP 及托管方法见[独立前端部署](frontend-deployment.md)。该公开配置与中心私有的 `server.json` 不可混用。
 
 ## 3. UI 配置
 

@@ -159,6 +159,15 @@
     }
   },
   "properties": {
+    "cors_origins": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 32,
+      "title": "Cors Origins",
+      "type": "array",
+      "x-error": "CORS 来源配置无效"
+    },
     "hosts": {
       "items": {
         "$ref": "#/$defs/ConfigHost"

@@ -52,9 +52,24 @@ class _Server(uvicorn.Server):
 
 class MonitorServer:
     def __init__(
-        self, address, service, token=None, ui=None, *, runtime=None, assets=None
+        self,
+        address,
+        service,
+        token=None,
+        ui=None,
+        *,
+        runtime=None,
+        assets=None,
+        cors_origins=(),
     ):
-        self.app = create_app(service, token, ui, runtime=runtime, assets=assets)
+        self.app = create_app(
+            service,
+            token,
+            ui,
+            runtime=runtime,
+            assets=assets,
+            cors_origins=cors_origins,
+        )
         self.config = uvicorn.Config(
             self.app,
             host=address[0],

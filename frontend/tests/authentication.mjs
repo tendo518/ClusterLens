@@ -25,7 +25,9 @@ export async function checkAuthentication({base, cdp, evaluate, click, setInput,
   // Simulate a pre-revision legacy session. A genuine old session has neither
   // a shared change marker nor the marker attached to newer session fallbacks.
   await evaluate(`localStorage.removeItem(${JSON.stringify(key)});localStorage.removeItem(${JSON.stringify(revisionKey)});sessionStorage.removeItem(${JSON.stringify(revisionKey)});sessionStorage.setItem(${JSON.stringify(key)},${JSON.stringify(token)})`);
-  const fault = await cdp("Page.addScriptToEvaluateOnNewDocument", {source:"window.originalFetch=window.fetch;window.fetch=async()=>{throw new TypeError('simulated network outage')};"});
+  // Keep the public deployment-config read available: this regression targets
+  // API authentication during an outage, not fail-closed configuration startup.
+  const fault = await cdp("Page.addScriptToEvaluateOnNewDocument", {source:"window.originalFetch=window.fetch;window.fetch=(...args)=>String(args[0]).startsWith('/api/')?Promise.reject(new TypeError('simulated network outage')):window.originalFetch(...args);"});
   try {
     await reload("legacy session survives a network outage", "document.querySelector('#connection-error')?.hidden===false");
     assert.deepEqual(await storage(), {local:null, session:token});

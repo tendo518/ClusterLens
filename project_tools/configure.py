@@ -14,7 +14,14 @@ from .files import private_write
 
 
 def generate(
-    directory, nodes, url, interval=30, stale_after=100, retention_days=30, ui=None
+    directory,
+    nodes,
+    url,
+    interval=30,
+    stale_after=100,
+    retention_days=30,
+    ui=None,
+    cors_origins=None,
 ):
     parsed = urlsplit(url)
     if (
@@ -75,6 +82,10 @@ def generate(
             for node in nodes
         ],
     }
+    if cors_origins is not None:
+        config["cors_origins"] = cors_origins
+    elif "cors_origins" in old:
+        config["cors_origins"] = old["cors_origins"]
     if ui is not None:
         config["ui"] = parse_ui(ui)
     elif "ui" in old:

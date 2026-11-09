@@ -10,6 +10,7 @@
     "test": "node --experimental-strip-types --test tests/unit/*.test.mjs",
     "test:browser": "node tests/browser-smoke.mjs",
     "test:detail": "node tests/frontend-detail.mjs",
+    "test:connections": "node tests/connections-browser.mjs",
     "format": "prettier --write 'src/**/*.ts' '*.ts' 'scripts/*.mjs' 'tests/unit/*.mjs'",
     "format:check": "prettier --check 'src/**/*.ts' '*.ts' 'scripts/*.mjs' 'tests/unit/*.mjs'"
   },

@@ -15,7 +15,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 from urllib.parse import parse_qs
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import ClientDisconnect
@@ -25,9 +25,11 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from .. import APPLICATION, __version__
 from ..assets import PUBLIC_ASSETS, Assets
 from ..exports import history_csv
+from ..frontend import DEFAULT_FRONTEND, origins
 from ..protocol import MAX_REPORT_BYTES
 from ..service import IngestionDisabledError, NodeAuthenticationError
 from ..ui import favicon, icon_bytes, parse_ui, render_page
+from .cors import ViewerAPI
 
 LOG = logging.getLogger(__name__)
 BODY_TIMEOUT = 15.0
@@ -156,7 +158,10 @@ async def read_report(request, length):
     return body
 
 
-def create_app(service, token=None, ui=None, *, runtime=None, assets=None):
+def create_app(
+    service, token=None, ui=None, *, runtime=None, assets=None, cors_origins=()
+):
+    allowed_origins = origins(list(cors_origins))
     resources = Assets(assets)
     resources.validate()
     public_ui = parse_ui({} if ui is None else ui)
@@ -176,7 +181,8 @@ def create_app(service, token=None, ui=None, *, runtime=None, assets=None):
             if runtime is not None:
                 await run_in_threadpool(runtime.stop)
 
-    app = FastAPI(
+    app = ViewerAPI(
+        cors_origins=allowed_origins,
         title="ClusterLens",
         version=__version__,
         lifespan=lifespan,
@@ -269,6 +275,10 @@ def create_app(service, token=None, ui=None, *, runtime=None, assets=None):
             return json_response(request, 200, result)
 
         return await run_in_threadpool(ingest)
+
+    @app.api_route("/clusterlens-config.json", methods=READ_METHODS)
+    def frontend_config(request: Request):
+        return json_response(request, 200, DEFAULT_FRONTEND)
 
     @app.api_route("/healthz", methods=READ_METHODS)
     def health(request: Request):
