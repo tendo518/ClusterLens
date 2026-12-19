@@ -13,6 +13,7 @@ from urllib.error import HTTPError
 
 from _reporter import remote_probe
 from monitor.config import load_config
+
 from project_tools.configure import generate
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -148,7 +149,13 @@ class ProjectToolsTests(unittest.TestCase):
                 "report_version": 1,
                 "release_formats": [2],
                 "agents": ["python"],
-                "gpu_providers": ["nvidia-smi", "dcgm"],
+                "gpu_providers": ["nvidia-smi", "dcgm", "nvml"],
+                "node_auth": ["bearer", "hmac-sha256"],
+                "storage_probes": ["block_io", "smartctl", "smartd", "nvme_hwmon"],
+                "snapshot_options": True,
+                "mcp_transport": "streamable-http",
+                "mcp_loopback": True,
+                "deployment_version": 1,
                 "prepared_environment_required": True,
             },
         )

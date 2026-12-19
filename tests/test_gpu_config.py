@@ -8,11 +8,15 @@ from pathlib import Path
 
 from _reporter import remote_probe
 from monitor.schemas.gpu import parse_gpu_config
+
 from project_tools.configure import generate
 
 VALID = [
     {},
     {"provider": "nvidia-smi"},
+    {"provider": "nvml"},
+    {"provider": "nvml", "timeout": 8, "processes": "none"},
+    {"provider": "nvml", "timeout": 1, "processes": "nvml"},
     {"provider": "dcgm"},
     {
         "provider": "dcgm",
@@ -40,6 +44,10 @@ INVALID = [
     {"provider": "nvidia-smi", "timeout": 3},
     {"provider": "nvidia-smi", "url": "http://127.0.0.1:9400/metrics"},
     {"provider": "nvidia-smi", "processes": "nvidia-smi"},
+    {"provider": "nvml", "processes": "nvidia-smi"},
+    {"provider": "nvml", "url": "http://127.0.0.1:9400/metrics"},
+    {"provider": "nvml", "library": "custom.so"},
+    *[{"provider": "nvml", "timeout": v} for v in (True, 0, 9, "3", 3.0)],
     *[{"provider": "dcgm", "timeout": value} for value in (None, True, 0, 9, "3", 3.0)],
     *[
         {"provider": "dcgm", "processes": value}

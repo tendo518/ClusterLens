@@ -6,8 +6,6 @@ Viewer authentication is a dependency, and exception handlers own error envelope
 """
 
 import asyncio
-import hmac
-import json
 import logging
 import os
 import re
@@ -19,31 +17,21 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import ClientDisconnect
-from starlette.responses import Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from .. import APPLICATION, __version__
 from ..assets import PUBLIC_ASSETS, Assets
+from ..auth import NodeAuthenticationError, matches_bearer
 from ..exports import history_csv
 from ..protocol import MAX_REPORT_BYTES
-from ..service import IngestionDisabledError, NodeAuthenticationError
+from ..service import IngestionDisabledError
 from ..ui import favicon, icon_bytes, parse_ui, render_page
+from .mcp import register_mcp
+from .responses import authorization, error, json_response, response
 
 LOG = logging.getLogger(__name__)
 BODY_TIMEOUT = 15.0
 READ_METHODS = ["GET", "HEAD"]
-CSP = (
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-    "img-src 'self' data:; connect-src 'self'; object-src 'none'; "
-    "base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
-)
-SECURITY_HEADERS = {
-    "Cache-Control": "no-store",
-    "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
-    "Content-Security-Policy": CSP,
-    "X-Frame-Options": "DENY",
-}
 
 
 class RawPathRouting:
@@ -73,32 +61,6 @@ def runtime_identity():
         "pid": os.getpid(),
         "release_id": release_id,
     }
-
-
-def response(
-    request, status, body, content_type="application/json; charset=utf-8", extra=None
-):
-    headers = {
-        **SECURITY_HEADERS,
-        "Content-Type": content_type,
-        "Content-Length": str(len(body)),
-        **(extra or {}),
-    }
-    return Response(
-        b"" if request.method == "HEAD" else body, status_code=status, headers=headers
-    )
-
-
-def json_response(request, status, data):
-    return response(
-        request,
-        status,
-        json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8"),
-    )
-
-
-def error(request, status, message):
-    return json_response(request, status, {"error": message})
 
 
 def install_exception_handlers(app):
@@ -156,7 +118,16 @@ async def read_report(request, length):
     return body
 
 
-def create_app(service, token=None, ui=None, *, runtime=None, assets=None):
+def create_app(
+    service,
+    token=None,
+    ui=None,
+    *,
+    runtime=None,
+    assets=None,
+    mcp_token=None,
+    mcp_local_only=False,
+):
     resources = Assets(assets)
     resources.validate()
     public_ui = parse_ui({} if ui is None else ui)
@@ -187,12 +158,13 @@ def create_app(service, token=None, ui=None, *, runtime=None, assets=None):
     )
     app.add_middleware(RawPathRouting)
     install_exception_handlers(app)
+    if token and service.nodes.uses_token(token):
+        raise ValueError("网页访问令牌不能与节点上报令牌相同")
+    if mcp_token is not None:
+        register_mcp(app, service, mcp_token, token, mcp_local_only)
 
     async def require_viewer(request: Request):
-        if token and not hmac.compare_digest(
-            ("Bearer " + token).encode(),
-            request.headers.get("authorization", "").encode(),
-        ):
+        if token and not matches_bearer(token, authorization(request)):
             raise HTTPException(401, "请输入有效的监控访问令牌")
         # Legacy local/demo reads may intentionally be unprotected. Readiness is
         # stricter and requires an authenticated viewer even in that mode.
@@ -224,12 +196,14 @@ def create_app(service, token=None, ui=None, *, runtime=None, assets=None):
 
     @app.api_route("/api/export.csv", methods=READ_METHODS, dependencies=viewer)
     def export_csv(request: Request):
+        storage = request.query_params.get("metrics") == "storage"
+        filename = "clusterlens-storage.csv" if storage else "clusterlens-usage.csv"
         return response(
             request,
             200,
-            history_csv(history_data(request)),
+            history_csv(history_data(request), storage=storage),
             "text/csv; charset=utf-8",
-            {"Content-Disposition": 'attachment; filename="clusterlens-usage.csv"'},
+            {"Content-Disposition": f'attachment; filename="{filename}"'},
         )
 
     @app.api_route(
@@ -264,8 +238,9 @@ def create_app(service, token=None, ui=None, *, runtime=None, assets=None):
 
         # JSON parsing, validation, locks, and SQLite all run outside the event loop.
         def ingest():
-            payload = json.loads(body)
-            result = service.ingest(payload, request.headers.get("authorization", ""))
+            result = service.ingest(
+                body, authorization(request), path=request.scope["path"]
+            )
             return json_response(request, 200, result)
 
         return await run_in_threadpool(ingest)

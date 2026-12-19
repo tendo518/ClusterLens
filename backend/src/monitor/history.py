@@ -54,6 +54,9 @@ def assemble_history(start, end, interval, bucket, names, series, rows, total):
     indexed = {row["bucket"]: row for row in series}
     points = []
     if series:
+        metrics = ("cpu", "memory", "gpu", "gpu_memory")
+        if "disk_read_bytes_s" in series[0]:
+            metrics += ("disk_read_bytes_s", "disk_write_bytes_s")
         for index in range(math.ceil((end - start) / bucket)):
             row = indexed.get(index, {})
             points.append(
@@ -61,10 +64,7 @@ def assemble_history(start, end, interval, bucket, names, series, rows, total):
                     "ts": start
                     + index * bucket
                     + min(bucket, end - start - index * bucket) / 2,
-                    **{
-                        key: row.get(key)
-                        for key in ("cpu", "memory", "gpu", "gpu_memory")
-                    },
+                    **{key: row.get(key) for key in metrics},
                 }
             )
     return {

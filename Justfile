@@ -12,6 +12,15 @@ setup:
     uv sync --frozen --group build
     npm --prefix frontend ci
 
+# First launch from a checkout also prepares missing build tools.
+[private]
+deploy-setup:
+    if [ ! -x "{{python}}" ] || [ ! -x frontend/node_modules/.bin/vite ]; then just setup; fi
+
+# Foreground center and optional local reporter. Ctrl+C stops both.
+deploy config="examples/deploy.json": deploy-setup assets
+    {{python}} -m project_tools deploy --config {{quote(config)}}
+
 # Explicit, hash-verified PyPI acquisition for the declared offline center target.
 prepare-wheels output=".build/wheels":
     {{python}} -m project_tools prepare-wheels --output '{{output}}'

@@ -6,29 +6,17 @@ Freshness and configured interval are validated with service-provided context.
 """
 
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import Field, field_validator, model_validator
 
 from .common import WireModel, array, described, integer, invalid, number, text, version
+from .gpu import GPUProvider
+from .gpu_report import GPU
+from .storage import BlockDevice, Disk, SmartDevice
 
 REPORT_VERSION = 1
 MAX_REPORT_BYTES = 1024 * 1024
-
-
-class Disk(WireModel):
-    mount: text("mount", 1024)
-    total_bytes: number("total_bytes", 2**60, nullable=False)
-    used_bytes: number("used_bytes", 2**60, nullable=False)
-    available_bytes: number("available_bytes", 2**60, nullable=False)
-    percent: number("percent", 100, nullable=False)
-
-    @model_validator(mode="before")
-    @classmethod
-    def object_required(cls, value):
-        if not isinstance(value, dict) or not value:
-            invalid("无效的 disk")
-        return value
 
 
 class System(WireModel):
@@ -45,6 +33,9 @@ class System(WireModel):
     network_tx_bytes_s: number("network_tx_bytes_s", 10**16) = None
     disk_read_bytes_s: number("disk_read_bytes_s", 10**16) = None
     disk_write_bytes_s: number("disk_write_bytes_s", 10**16) = None
+    disk_read_iops: number("disk_read_iops", 10**16) = None
+    disk_write_iops: number("disk_write_iops", 10**16) = None
+    block_device_count: integer("无效的块设备数", 0, 2**31) | None = None
     hostname: text("hostname", 255) = "—"
     os: text("os", 255) = "—"
     kernel: text("kernel", 255) = "—"
@@ -52,81 +43,28 @@ class System(WireModel):
         default_factory=list
     )
     disks: array(Disk, "disks", 256) = Field(default_factory=list)
+    block_devices: array(BlockDevice, "block_devices", 128) = Field(
+        default_factory=list
+    )
+    smart: array(SmartDevice, "smart", 32) = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def unique_devices(self):
+        if self.block_device_count is not None and self.block_device_count < len(
+            self.block_devices
+        ):
+            invalid("块设备数量小于明细数量")
+        if len({d.name for d in self.block_devices}) != len(self.block_devices):
+            invalid("块设备名称重复")
+        if len({d.device for d in self.smart}) != len(self.smart):
+            invalid("SMART 设备名称重复")
+        return self
 
     @model_validator(mode="before")
     @classmethod
     def object_required(cls, value):
         if not isinstance(value, dict) or not value:
             invalid("成功采集的上报必须包含 system")
-        return value
-
-
-class Process(WireModel):
-    pid: integer("无效的进程 PID", 1, 2**31)
-    name: text("process name", 2048)
-    user: text("process user", 255, nullable=True) = None
-    type: text("process type", 32) = "—"
-    memory_mb: number("process memory", 10**9) = None
-
-    @model_validator(mode="before")
-    @classmethod
-    def object_required(cls, value):
-        if not isinstance(value, dict):
-            invalid("进程数据无效或超过上限")
-        return value
-
-
-class DCGMMetrics(WireModel):
-    """Additional current-snapshot telemetry; never replaces utilization/history.
-
-    Ratios have already been converted to percentages by the Node Reporter.
-    Missing/unsupported/DCGM blank values are null, not measured zeroes.
-    """
-
-    sm_active_percent: number("sm_active_percent", 100) = None
-    sm_occupancy_percent: number("sm_occupancy_percent", 100) = None
-    tensor_active_percent: number("tensor_active_percent", 100) = None
-    dram_active_percent: number("dram_active_percent", 100) = None
-    pcie_rx_bytes_s: number("pcie_rx_bytes_s", 10**16) = None
-    pcie_tx_bytes_s: number("pcie_tx_bytes_s", 10**16) = None
-    nvlink_rx_bytes_s: number("nvlink_rx_bytes_s", 10**16) = None
-    nvlink_tx_bytes_s: number("nvlink_tx_bytes_s", 10**16) = None
-    memory_temperature: number("memory_temperature", 200) = None
-    sm_clock_mhz: number("sm_clock_mhz", 10**6) = None
-    memory_clock_mhz: number("memory_clock_mhz", 10**6) = None
-    ecc_sbe_volatile: integer("无效的 DCGM ECC 计数", 0, 2**53 - 1) | None = None
-    ecc_dbe_volatile: integer("无效的 DCGM ECC 计数", 0, 2**53 - 1) | None = None
-    xid_last: integer("无效的 DCGM XID", 0, 2**31 - 1) | None = None
-
-
-class GPU(WireModel):
-    index: integer("GPU index 无效或重复", 0, 1023)
-    name: text("GPU name", 255)
-    uuid: text("GPU uuid", 128, nullable=True) = None
-    driver: text("driver", 128, nullable=True) = None
-    utilization: number("utilization", 100) = None
-    memory_percent: number("memory_percent", 100) = None
-    fan_percent: number("fan_percent", 100) = None
-    memory_used_mb: number("memory_used_mb", 10**9) = None
-    memory_total_mb: number("memory_total_mb", 10**9) = None
-    temperature: number("temperature", 200) = None
-    power_w: number("power_w", 100000) = None
-    power_limit_w: number("power_limit_w", 100000) = None
-    processes: array(Process, "processes", 4096)
-    processes_available: bool = True
-    dcgm: DCGMMetrics | None = None
-
-    @model_validator(mode="after")
-    def unavailable_processes(self):
-        if not self.processes_available and self.processes:
-            invalid("不可读取的进程列表不能包含进程")
-        return self
-
-    @model_validator(mode="before")
-    @classmethod
-    def object_required(cls, value):
-        if not isinstance(value, dict):
-            invalid("GPU index 无效或重复")
         return value
 
 
@@ -147,7 +85,7 @@ class Report(WireModel):
     system: described(System | None, "成功采集的上报必须包含 system")
     gpus: array(GPU, "gpus", 128)
     host: text("host", 128, minimum=1)
-    gpu_provider: Literal["nvidia-smi", "dcgm"] | None = None
+    gpu_provider: GPUProvider | None = None
 
     @model_validator(mode="after")
     def metric_source(self):
@@ -155,6 +93,14 @@ class Report(WireModel):
             gpu.dcgm is not None for gpu in self.gpus
         ):
             invalid("DCGM 指标必须注明 dcgm 采集来源")
+        if self.gpu_provider != "nvml" and any(
+            gpu.nvml is not None for gpu in self.gpus
+        ):
+            invalid("NVML 指标必须注明 nvml 采集来源")
+        if self.gpu_provider == "nvml":
+            ids = [gpu.uuid for gpu in self.gpus if gpu.uuid]
+            if len(set(ids)) != len(ids):
+                invalid("NVML GPU UUID 重复")
         return self
 
     @model_validator(mode="before")
@@ -219,9 +165,25 @@ class Report(WireModel):
         # Additive v1 fields do not change legacy normalized snapshot shapes.
         if self.gpu_provider is None:
             result.pop("gpu_provider", None)
+        if self.system:
+            for key in (
+                "block_devices",
+                "smart",
+                "block_device_count",
+                "disk_read_iops",
+                "disk_write_iops",
+            ):
+                if key not in self.system.model_fields_set:
+                    result["system"].pop(key)
+            for disk, source in zip(result["system"]["disks"], self.system.disks):
+                for key in ("fs_type", "inodes_total", "inodes_free", "inode_percent"):
+                    if key not in source.model_fields_set:
+                        disk.pop(key)
         for gpu, source in zip(result["gpus"], self.gpus):
             if source.dcgm is None:
                 gpu.pop("dcgm", None)
+            if source.nvml is None:
+                gpu.pop("nvml", None)
             if "processes_available" not in source.model_fields_set:
                 gpu.pop("processes_available", None)
         if self.error:

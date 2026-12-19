@@ -3,8 +3,8 @@
 import math
 import time
 
+from .health import classify
 from .models import Host
-from .service import classify
 
 SPECS = [
     ("demo-p100-01", "192.0.2.11", "Tesla P100-PCIE-16GB", 8, 16384),
@@ -54,6 +54,8 @@ def demo_snapshot(host, ts):
     memory_percent = round(42 + index * 4 + 8 * math.sin(wave / 2), 1)
     total = (256 if index < 4 else 128) * 1024**3
     disk_percent = 92 if index == 5 else 40 + index * 6
+    read_rate = int((44 + 26 * math.sin(1.8 * wave)) * 1024**2)
+    write_rate = int((19 + 14 * math.cos(2.4 * wave)) * 1024**2)
     snapshot["system"] = {
         "hostname": host.name,
         "os": "Ubuntu 22.04.5 LTS",
@@ -70,11 +72,47 @@ def demo_snapshot(host, ts):
         "load": [round(cpu * 0.35, 2), 16.21, 14.87],
         "network_rx_bytes_s": int((12 + 8 * math.sin(wave)) * 1024**2),
         "network_tx_bytes_s": int((4 + 3 * math.sin(wave)) * 1024**2),
-        "disk_read_bytes_s": 46 * 1024**2,
-        "disk_write_bytes_s": 18 * 1024**2,
+        "disk_read_bytes_s": read_rate,
+        "disk_write_bytes_s": write_rate,
+        "block_devices": [
+            {
+                "name": "nvme0n1",
+                "read_bytes_s": read_rate,
+                "write_bytes_s": write_rate,
+                "read_iops": round(read_rate / 16384),
+                "write_iops": round(write_rate / 16384),
+                "read_latency_ms": 0.18,
+                "write_latency_ms": 0.31,
+                "busy_percent": round(35 + 18 * math.sin(wave), 1),
+                "in_flight": 2,
+            },
+        ],
+        "smart": [
+            {
+                "device": "/dev/nvme0n1",
+                "model": "Demo NVMe SSD",
+                "protocol": "NVMe",
+                "read_status": "ok",
+                "passed": True,
+                "power_on_hours": 13500 + index * 120,
+                "power_cycles": 60 + index,
+                "temperature_c": 39 + index,
+                "critical_warning": 0,
+                "media_errors": 0,
+                "available_spare_percent": 100,
+                "spare_threshold_percent": 10,
+                "percentage_used": 91 if index == 5 else 14 + index,
+                "unsafe_shutdowns": index,
+                "error_log_entries": 0,
+            },
+        ],
         "disks": [
             {
                 "mount": "/",
+                "fs_type": "ext4",
+                "inode_percent": 15.4,
+                "inodes_total": 1000000,
+                "inodes_free": 846000,
                 "total_bytes": 512 * 1024**3,
                 "used_bytes": 512 * 1024**3 * 0.43,
                 "available_bytes": 512 * 1024**3 * 0.57,
@@ -82,6 +120,10 @@ def demo_snapshot(host, ts):
             },
             {
                 "mount": "/data",
+                "fs_type": "xfs",
+                "inode_percent": 22.8,
+                "inodes_total": 5000000,
+                "inodes_free": 3860000,
                 "total_bytes": 4 * 1024**4,
                 "used_bytes": 4 * 1024**4 * disk_percent / 100,
                 "available_bytes": 4 * 1024**4 * (100 - disk_percent) / 100,
@@ -144,6 +186,21 @@ def demo_snapshot(host, ts):
                 "processes": processes,
             }
         )
+    if index == 1:
+        snapshot["gpu_provider"] = "nvml"
+        for gpu in snapshot["gpus"]:
+            gpu["nvml"] = {
+                "memory_utilization_percent": round(gpu["utilization"] * 0.6),
+                "performance_state": 0 if gpu["utilization"] else 8,
+                "sm_clock_mhz": 1350,
+                "memory_clock_mhz": 877,
+                "pcie_rx_kb_s": 6120,
+                "pcie_tx_kb_s": 3040,
+                "pcie_link_gen": 3,
+                "pcie_link_width": 16,
+                "ecc_sbe_volatile": 0,
+                "ecc_dbe_volatile": 0,
+            }
     return classify(snapshot)
 
 

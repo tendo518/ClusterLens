@@ -1,35 +1,26 @@
 """Monitoring use cases, independent of HTTP handlers and background scheduling."""
 
-import hmac
 import threading
 import time
 from copy import deepcopy
 
+from .auth import NodeAuthenticationError, NodeAuthenticator
+from .health import classify
 from .history import assemble_history, history_bucket, history_range
+from .json_input import decode_json
+from .metrics import cluster_metrics, node_metrics
 from .protocol import validate_report
 
-
-class NodeAuthenticationError(PermissionError):
-    """The presented credential does not identify the report's configured node."""
+__all__ = [
+    "IngestionDisabledError",
+    "MonitoringService",
+    "NodeAuthenticationError",
+    "classify",
+]
 
 
 class IngestionDisabledError(PermissionError):
     """Synthetic workspaces cannot receive real reports."""
-
-
-def classify(snapshot):
-    warnings = snapshot.setdefault("warnings", [])
-    system = snapshot.get("system", {})
-    if (system.get("memory_percent") or 0) >= 95:
-        warnings.append("系统内存使用率达到 95%")
-    for disk in system.get("disks", []):
-        if (disk.get("percent") or 0) >= 90:
-            warnings.append(f"磁盘 {disk['mount']} 使用率 {disk['percent']:.0f}%")
-    for gpu in snapshot.get("gpus", []):
-        if (gpu.get("temperature") or 0) >= 85:
-            warnings.append(f"GPU {gpu['index']} 温度 {gpu['temperature']:.0f}°C")
-    snapshot["status"] = "warning" if warnings else "online"
-    return snapshot
 
 
 class MonitoringService:
@@ -49,7 +40,7 @@ class MonitoringService:
         self.host_map = {host.name: host for host in hosts}
         self.interval, self.stale_after = interval, stale_after
         self.retention_days, self.demo = retention_days, demo
-        self.credentials = credentials or {}
+        self.nodes = NodeAuthenticator(credentials or {})
         self.lock = threading.Lock()
         self.collecting = False
         self.last_cycle = None
@@ -95,6 +86,21 @@ class MonitoringService:
                 "server_time": time.time() if now is None else now,
             }
 
+    def cluster_metrics(self, status=None, offset=0, limit=50):
+        with self.lock:
+            return {
+                **cluster_metrics(self.snapshots.values(), status, offset, limit),
+                "server_time": time.time(),
+                "interval": self.interval,
+                "stale_after": self.stale_after,
+            }
+
+    def node_metrics(self, host):
+        with self.lock:
+            if host not in self.snapshots:
+                raise ValueError("未知的服务器")
+            return {**node_metrics(self.snapshots[host]), "server_time": time.time()}
+
     def history(self, start=None, end=None, host=None, now=None):
         start, end = history_range(start, end, time.time() if now is None else now)
         if host and host not in self.host_map:
@@ -111,19 +117,14 @@ class MonitoringService:
         if self.demo:
             raise IngestionDisabledError("演示模式不接受真实节点上报")
 
-    def ingest(self, payload, authorization, now=None):
+    def ingest(self, payload, authorization, now=None, *, path=None):
         """Authenticate, validate, persist, then publish and acknowledge a report."""
         self.ensure_ingestion_enabled()
-        name = payload.get("host") if isinstance(payload, dict) else None
-        if not self.authorized(name, authorization):
-            raise NodeAuthenticationError("无效的节点上报身份")
+        body = bytes(payload) if isinstance(payload, (bytes, bytearray)) else None
+        if body is not None:
+            payload = decode_json(body, report=True)
+        self.nodes.verify(payload, authorization, body, path)
         return self.accept_report(payload, now)
-
-    def authorized(self, name, header):
-        token = self.credentials.get(name) if isinstance(name, str) else None
-        if self.demo or not token or not isinstance(header, str):
-            return False
-        return hmac.compare_digest(("Bearer " + token).encode(), header.encode())
 
     def _save(self, snapshot):
         """Caller holds lock across persistence and publishing, including dedup checks."""

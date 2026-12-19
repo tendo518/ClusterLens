@@ -4,12 +4,41 @@ import { setImmediate as flush } from "node:timers/promises";
 import test from "node:test";
 import {
   createAuth,
+  consumeUrlToken,
   AuthError,
   TOKEN_STORAGE_KEY as TOKEN,
   AUTH_REVISION_KEY as REVISION,
 } from "../../src/auth.ts";
 import { createApi } from "../../src/api.ts";
 const overview = { hosts: [], server_time: 1234, last_cycle: 1 };
+test("URL viewer tokens are consumed once and removed without disturbing other parameters", () => {
+  const replaced = [];
+  const token = consumeUrlToken(
+    "https://monitor.test/dashboard?token=url-secret&workspace=servers#gpu-01",
+    (value) => replaced.push(value),
+  );
+  assert.equal(token, "url-secret");
+  assert.deepEqual(replaced, ["/dashboard?workspace=servers#gpu-01"]);
+});
+test("ambiguous or empty URL viewer tokens are removed and rejected", () => {
+  for (const href of [
+    "https://monitor.test/?token=",
+    "https://monitor.test/?token=one&token=two",
+  ]) {
+    const replaced = [];
+    assert.equal(
+      consumeUrlToken(href, (value) => replaced.push(value)),
+      "",
+    );
+    assert.deepEqual(replaced, ["/"]);
+  }
+});
+test("URL token parsing is safe when browser globals are unavailable", () => {
+  assert.equal(
+    consumeUrlToken("https://monitor.test/?token=server-test"),
+    "server-test",
+  );
+});
 function deferred() {
   let resolve, reject;
   const promise = new Promise((yes, no) => {

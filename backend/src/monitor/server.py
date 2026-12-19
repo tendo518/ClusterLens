@@ -13,7 +13,7 @@ import uvicorn
 from uvicorn.protocols.http.h11_impl import H11Protocol
 
 from .api import create_app
-from .api.app import CSP
+from .api.responses import CSP
 
 __all__ = ["CSP", "MonitorServer"]
 
@@ -52,9 +52,26 @@ class _Server(uvicorn.Server):
 
 class MonitorServer:
     def __init__(
-        self, address, service, token=None, ui=None, *, runtime=None, assets=None
+        self,
+        address,
+        service,
+        token=None,
+        ui=None,
+        *,
+        runtime=None,
+        assets=None,
+        mcp_token=None,
+        mcp_local_only=False,
     ):
-        self.app = create_app(service, token, ui, runtime=runtime, assets=assets)
+        self.app = create_app(
+            service,
+            token,
+            ui,
+            runtime=runtime,
+            assets=assets,
+            mcp_token=mcp_token,
+            mcp_local_only=mcp_local_only,
+        )
         self.config = uvicorn.Config(
             self.app,
             host=address[0],

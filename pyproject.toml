@@ -25,5 +25,10 @@ packages = ["backend/src/monitor"]
 exclude = ["**/__pycache__", "**/*.pyc"]
 
 [tool.hatch.build.targets.sdist]
-include = ["backend/src/monitor", "frontend", "project_tools", "node_reporter", "contracts", "README.md", "pyproject.toml", "uv.lock", "hatch_build.py"]
+include = [
+    "backend/src/monitor", "frontend", "project_tools", "node_reporter", "contracts",
+    "README.md", "README.zh-CN.md", "docs/**/*.md", "docs/images/*.png", "Justfile", "pyproject.toml", "uv.lock", "hatch_build.py",
+    "examples/deploy.json", "examples/deploy-cluster.json", "examples/codex-mcp.toml",
+    "examples/mcp_client.py", "examples/dcgm-counters.csv", "examples/nodes.json", "examples/ui.json",
+]
 exclude = ["frontend/node_modules", "frontend/dist", "**/__pycache__"]

@@ -75,7 +75,8 @@ export function bindHistoryControls(
   $$("[data-metric]").forEach((button) =>
     button.addEventListener("click", () => {
       const metric = button.dataset.metric;
-      if (metric !== "compute" && metric !== "memory") return;
+      if (metric !== "compute" && metric !== "memory" && metric !== "storage")
+        return;
       state.metric = metric;
       $$("[data-metric]").forEach((b) => {
         b.classList.toggle("selected", b === button);
@@ -88,18 +89,19 @@ export function bindHistoryControls(
     const button = $<HTMLButtonElement>("#export-button");
     button.disabled = true;
     try {
-      const blob = await api.exportCsv(
-        historyParams(state, nowSeconds(state), true),
-      );
+      const params = historyParams(state, nowSeconds(state), true);
+      const storage = state.metric === "storage";
+      if (storage) params.set("metrics", "storage");
+      const blob = await api.exportCsv(params);
       const url = URL.createObjectURL(blob),
         link = document.createElement("a");
       link.href = url;
-      link.download = "hqlab-usage.csv";
+      link.download = storage ? "hqlab-storage.csv" : "hqlab-usage.csv";
       document.body.append(link);
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast("时段使用率统计已导出");
+      toast(storage ? "磁盘读写统计已导出" : "时段使用率统计已导出");
     } catch (error) {
       if (!(error instanceof AuthError))
         toast(`导出失败：${errorMessage(error)}`);

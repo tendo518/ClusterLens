@@ -4,12 +4,13 @@ from typing import Annotated
 
 from pydantic import Field, field_validator, model_validator
 
+from ..auth import NodeAuth
 from .common import Token, WireModel, described, integer, invalid, version
 from .ui import UIConfig
 
 CONFIG_VERSION = 1
 VERSION_ERROR = "监控配置必须是 version=1 的 JSON 对象"
-TOKEN_ERROR = "每个节点必须使用独立于其他节点及 viewer_token 的有效令牌"
+TOKEN_ERROR = "节点、viewer 与 MCP 必须使用各自独立的有效令牌"
 
 
 class ConfigHost(WireModel):
@@ -26,6 +27,7 @@ class ConfigHost(WireModel):
     agent_token: described(Token, TOKEN_ERROR) = Field(
         repr=False, title="Node Reporter Token"
     )
+    auth: described(NodeAuth, "节点认证方式无效") = "bearer"
 
     @model_validator(mode="before")
     @classmethod
@@ -46,6 +48,8 @@ class ServerConfig(WireModel):
     viewer_token: described(
         Token, "viewer_token 必须为至少 16 位无空白的可打印 ASCII 字符"
     ) = Field(repr=False)
+    mcp_token: described(Token | None, TOKEN_ERROR) = Field(default=None, repr=False)
+    mcp_local_only: bool = False
     hosts: described(
         Annotated[list[ConfigHost], Field(min_length=1)], "配置 hosts 必须是非空列表"
     )
@@ -68,7 +72,10 @@ class ServerConfig(WireModel):
     @classmethod
     def distinct_identities(cls, value, info):
         names = set()
-        tokens = {info.data.get("viewer_token")}
+        viewer, mcp = info.data.get("viewer_token"), info.data.get("mcp_token")
+        if mcp is not None and viewer == mcp:
+            invalid(TOKEN_ERROR)
+        tokens = {viewer, mcp}
         for host in value:
             if host.name in names:
                 invalid("节点名称无效或重复")

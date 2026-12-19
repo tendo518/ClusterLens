@@ -35,7 +35,7 @@ def preflight(config_path, assets=None):
     """Imports, config and resources only: no Store, mkdir, connect, bind or migration."""
     check_sqlite()
     config, _, credentials = load_config(config_path)
-    effective_token(config["viewer_token"], credentials)
+    effective_token(config["viewer_token"], credentials, config.get("mcp_token"))
     runtime_identity()
     resources = Assets(assets)
     resources.validate()
@@ -51,14 +51,16 @@ def preflight(config_path, assets=None):
     }
 
 
-def effective_token(token, credentials):
+def effective_token(token, credentials, mcp_token=None):
     token = os.environ.get("CLUSTERLENS_VIEWER_TOKEN") or token
     if token and not valid_token(token):
         raise ValueError(
             "CLUSTERLENS_VIEWER_TOKEN / viewer_token 必须是至少 16 位无空白的可打印 ASCII 令牌"
         )
-    if token in credentials.values():
+    if any(token == key.token for key in credentials.values()):
         raise ValueError("网页访问令牌不能与节点上报令牌相同")
+    if token and token == mcp_token:
+        raise ValueError("网页访问令牌不能与 MCP 令牌相同")
     return token
 
 
@@ -70,6 +72,11 @@ def main():
         "--host", default="127.0.0.1", help="HTTP 监听地址；部署时使用 0.0.0.0"
     )
     parser.add_argument("--port", default=8080, type=int)
+    parser.add_argument(
+        "--print-bound",
+        action="store_true",
+        help="成功绑定监听端口后向标准输出写入一行 JSON",
+    )
     parser.add_argument(
         "--config", type=Path, help="中心 JSON 配置（含节点清单和独立令牌）"
     )
@@ -151,7 +158,7 @@ def main():
         ui = load_ui(args.ui) if args.ui else parse_ui(config.get("ui", {}))
         retention = args.retention_days or retention
         try:
-            token = effective_token(token, credentials)
+            token = effective_token(token, credentials, config.get("mcp_token"))
         except ValueError as exc:
             parser.error(str(exc))
         try:
@@ -186,6 +193,8 @@ def main():
             ui=ui,
             runtime=runtime,
             assets=args.assets,
+            mcp_token=config.get("mcp_token"),
+            mcp_local_only=config.get("mcp_local_only", False),
         )
     except (ValueError, OSError, sqlite3.Error) as exc:
         parser.exit(1, f"启动失败：{exc}\n请检查 --config 指定的配置及运行环境。\n")
@@ -210,6 +219,11 @@ def main():
     try:
         for signum in (signal.SIGTERM, signal.SIGINT):
             previous[signum] = signal.signal(signum, shutdown)
+        if args.print_bound:
+            print(
+                json.dumps({"pid": os.getpid(), "address": address, "port": port}),
+                flush=True,
+            )
         # FastAPI lifespan starts/stops runtime. Uvicorn drains HTTP writes first.
         server.serve_forever()
     finally:

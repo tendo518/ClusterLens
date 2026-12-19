@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "state_dir": "../config/cluster",
+  "listen": "127.0.0.1",
+  "port": 8080,
+  "report_url": "https://monitor.example.org/api/node/report",
+  "mcp": true,
+  "interval": 30,
+  "nodes": [
+    {
+      "name": "compute-01",
+      "address": "192.0.2.11",
+      "groups": ["gpu"],
+      "gpu": {"provider": "nvml", "timeout": 3, "processes": "nvml"},
+      "storage": {"smart": true, "devices": ["/dev/nvme0n1", "/dev/sda"], "timeout": 5}
+    },
+    {
+      "name": "compute-02",
+      "address": "192.0.2.12",
+      "groups": ["gpu"],
+      "gpu": {"provider": "dcgm", "processes": "none"}
+    }
+  ]
+}

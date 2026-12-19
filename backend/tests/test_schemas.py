@@ -50,7 +50,10 @@ class SchemaTests(unittest.TestCase):
         parsed, hosts, credentials = parse_config(config())
         model = ServerConfig.model_validate(config())
         self.assertEqual(hosts[0].name, model.hosts[0].name)
-        self.assertEqual(credentials[hosts[0].name], model.hosts[0].agent_token)
+        key = credentials[hosts[0].name]
+        self.assertEqual(key.token, model.hosts[0].agent_token)
+        self.assertEqual(key.mode, "bearer")
+        self.assertNotIn(key.token, repr(key))
         self.assertEqual(parsed, config())
         schemas = export_schemas()
         json.dumps(schemas, allow_nan=False)

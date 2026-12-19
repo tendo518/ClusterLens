@@ -11,9 +11,9 @@ import {
 } from "../../src/selectors.ts";
 import { readPinnedHosts, savePinnedHosts } from "../../src/preferences.ts";
 import { parseAppearance } from "../../src/appearance-preferences.ts";
-import { chartSegments } from "../../src/charts.ts";
+import { chartSegments, rateCeiling } from "../../src/charts.ts";
 import { processRow } from "../../src/processes.ts";
-import { escapeHTML, num, meter, bytes } from "../../src/format.ts";
+import { escapeHTML, num, meter, bytes, rate } from "../../src/format.ts";
 const process = (pid, memory_mb = 1000 - pid) => ({
   pid,
   user: "pager",
@@ -204,4 +204,21 @@ test("formatting distinguishes missing measurements from zero and escapes untrus
   assert.ok(!row.includes("<script>"));
   assert.ok(!row.includes("<img"));
   assert.match(row, /&lt;script&gt;/);
+});
+
+test("storage axes cover both series, preserve gaps and stay finite with idle devices", () => {
+  const points = [
+    { ts: 0, disk_read_bytes_s: 0 },
+    { ts: 1, disk_read_bytes_s: null, disk_write_bytes_s: 8 * 1024 ** 3 },
+    { ts: 2, disk_read_bytes_s: 4000, disk_write_bytes_s: NaN },
+  ];
+  assert.deepEqual(chartSegments(points, "disk_read_bytes_s", Number, Number), [
+    [[0, 0]],
+    [[2, 4000]],
+  ]);
+  assert.equal(rateCeiling(points), 8 * 1024 ** 3);
+  assert.ok(rateCeiling(points.slice(0, 1)) > 0);
+  assert.equal(rate(null), "—");
+  assert.equal(rate(0), "0 B/s");
+  assert.equal(rate(2048), "2.0 KiB/s");
 });

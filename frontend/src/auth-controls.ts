@@ -17,6 +17,31 @@ export function bindAuthControls(
   controller: Controller,
   toast: (message: string) => void,
 ) {
+  async function authenticate(value: string, button?: HTMLButtonElement) {
+    if (button) button.disabled = true;
+    const snapshot = auth.beginLogin(value);
+    $("#auth-error").hidden = true;
+    try {
+      await api.overview();
+      if (!auth.completeLogin(snapshot))
+        toast(
+          "浏览器无法持久保存令牌，当前会话仍可使用；重新打开可能需要再次登录。",
+        );
+      $<HTMLInputElement>("#access-token").value = "";
+      $<HTMLDialogElement>("#auth-dialog").close();
+      await controller.refreshOverview(true);
+      return true;
+    } catch (error) {
+      $("#auth-error").textContent =
+        error instanceof AuthError
+          ? "令牌无效，请重新输入。"
+          : `无法连接服务：${errorMessage(error)}`;
+      $("#auth-error").hidden = false;
+      return false;
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
   $("#logout-button").addEventListener("click", () => {
     auth.clear();
     location.reload();
@@ -39,28 +64,10 @@ export function bindAuthControls(
   $("#auth-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = $<HTMLButtonElement>("#auth-form button");
-    button.disabled = true;
-    const snapshot = auth.beginLogin(
+    await authenticate(
       $<HTMLInputElement>("#access-token").value.trim(),
+      button,
     );
-    $("#auth-error").hidden = true;
-    try {
-      await api.overview();
-      if (!auth.completeLogin(snapshot))
-        toast(
-          "浏览器无法持久保存令牌，当前会话仍可使用；重新打开可能需要再次登录。",
-        );
-      $<HTMLInputElement>("#access-token").value = "";
-      $<HTMLDialogElement>("#auth-dialog").close();
-      await controller.refreshOverview(true);
-    } catch (error) {
-      $("#auth-error").textContent =
-        error instanceof AuthError
-          ? "令牌无效，请重新输入。"
-          : `无法连接服务：${errorMessage(error)}`;
-      $("#auth-error").hidden = false;
-    } finally {
-      button.disabled = false;
-    }
   });
+  return (value: string) => authenticate(value.trim());
 }

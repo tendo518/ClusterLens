@@ -2,20 +2,37 @@
 
 import json
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from _reporter import remote_probe
+from monitor.mcp.tools import TOOLS
 from monitor.schemas import Report, export_schemas
+
 from project_tools.configure import generate
+from project_tools.deploy import Deployment
 
 PROJECT = Path(__file__).resolve().parents[1]
 
 
 class ContractTests(unittest.TestCase):
+    def test_codex_example_matches_the_local_deployment_and_read_only_registry(self):
+        settings = Deployment.model_validate_json(
+            (PROJECT / "examples/deploy.json").read_bytes()
+        )
+        sample = tomllib.loads((PROJECT / "examples/codex-mcp.toml").read_text())
+        server = sample["mcp_servers"]["cluster_lens"]
+        self.assertTrue(settings.mcp)
+        self.assertEqual(server["url"], settings.local_url + "/mcp")
+        self.assertEqual(set(server["enabled_tools"]), set(TOOLS))
+        self.assertEqual(server["bearer_token_env_var"], "CLUSTERLENS_MCP_TOKEN")
+        self.assertNotIn("http_headers", server)
+
     def test_committed_schemas_match_runtime_models_without_credentials(self):
-        for name, schema in export_schemas().items():
+        schemas = {**export_schemas(), "deployment": Deployment.model_json_schema()}
+        for name, schema in schemas.items():
             saved = json.loads(
                 (PROJECT / "contracts" / (name + ".schema.json")).read_text()
             )

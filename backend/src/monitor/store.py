@@ -7,6 +7,8 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+from . import storage_history
+
 ONLINE = ("online", "warning")
 INSERT = """INSERT OR REPLACE INTO samples
     (host, ts, status, cpu, memory, gpu_util_sum, gpu_valid_count, gpu_peak,
@@ -97,13 +99,16 @@ class Store:
             raise ValueError("采样间隔应为 5—3600 秒的整数")
         latest = {}
 
-        def rows():
+        with self.write_lock, self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            storage = storage_history.StorageWriter(db)
             for snapshot in snapshots:
                 latest[snapshot["name"]] = snapshot
-                yield sample_row(snapshot, interval)
-
-        with self.write_lock, self.connection() as db:
-            db.executemany(INSERT, rows())
+                row = sample_row(snapshot, interval)
+                db.execute(INSERT, row)
+                storage.record(
+                    row[:2], snapshot.get("system", {}) if row[2] in ONLINE else {}
+                )
             db.executemany(
                 "INSERT OR REPLACE INTO latest VALUES (?, ?)",
                 (
@@ -117,10 +122,10 @@ class Store:
 
     def prune(self, retention_days):
         with self.write_lock, self.connection() as db:
-            db.execute(
-                "DELETE FROM samples WHERE ts < ?",
-                (time.time() - retention_days * 86400,),
-            )
+            cutoff = time.time() - retention_days * 86400
+            db.execute("DELETE FROM samples WHERE ts < ?", (cutoff,))
+            if storage_history.exists(db):
+                db.execute("DELETE FROM storage_samples WHERE ts < ?", (cutoff,))
 
     def query_history(self, start, end, bucket, host=None, names=()):
         """Return aggregate facts from one read snapshot; service owns range policy."""
@@ -137,6 +142,10 @@ class Store:
         with self.connection() as db:
             # Keep the graph, per-host rows and totals on the same WAL snapshot.
             db.execute("BEGIN")
+            source = "samples"
+            storage = storage_history.exists(db)
+            if storage:
+                source += " LEFT JOIN storage_samples USING(host, ts)"
             series = db.execute(
                 f"""
                 SELECT CAST((ts - ?) / ? AS INTEGER) AS bucket,
@@ -144,7 +153,8 @@ class Store:
                     SUM(gpu_util_sum) / NULLIF(SUM(gpu_valid_count), 0) AS gpu,
                     100.0 * SUM(gpu_memory_used) / NULLIF(SUM(gpu_memory_total), 0) AS gpu_memory,
                     COUNT(*) AS samples
-                FROM samples WHERE {where} GROUP BY bucket ORDER BY bucket
+                    {storage_history.SERIES if storage else ""}
+                FROM {source} WHERE {where} GROUP BY bucket ORDER BY bucket
             """,
                 [start, bucket, *params],
             ).fetchall()
@@ -152,7 +162,7 @@ class Store:
             # downtime and service restarts must not turn into fictitious GPU-hours.
             base = f"""WITH ordered AS (
                 SELECT *, LEAD(ts, 1, ts + sample_seconds) OVER (PARTITION BY host ORDER BY ts) AS next_ts
-                FROM samples WHERE {where}
+                FROM {source} WHERE {where}
             ), weighted AS (
                 SELECT *, MAX(0, MIN(next_ts - ts, sample_seconds, ? - ts)) AS duration FROM ordered
             )"""
@@ -169,6 +179,8 @@ class Store:
                 SUM(gpu_busy_count * duration) / 3600.0 AS busy_gpu_hours,
                 SUM(gpu_valid_count * duration) / 3600.0 AS observed_gpu_hours
             """
+            if storage:
+                measures += storage_history.MEASURES
             rows = db.execute(
                 base
                 + f" SELECT host, {measures} FROM weighted GROUP BY host ORDER BY host",

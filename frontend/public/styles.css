@@ -1117,6 +1117,7 @@ select {
 }
 
 .chart-toolbar {
+  flex-wrap:wrap;
   padding:17px 24px 0;
   display:flex;
   align-items:center;
@@ -1228,6 +1229,10 @@ select {
 .chart-hover-line {
   stroke:var(--chart-crosshair);
   stroke-dasharray:3 4;
+}
+
+.chart-pointer.secondary {
+  fill:var(--chart-secondary);
 }
 
 .chart-pointer {
@@ -2440,13 +2445,13 @@ dialog::backdrop {
   flex-wrap:wrap;
 }
 
-.detail-dcgm {
+.detail-dcgm,.detail-nvml {
   margin-top:15px;
   padding-top:13px;
   border-top:1px solid var(--line);
 }
 
-.detail-dcgm h4 {
+:is(.detail-dcgm,.detail-nvml,.detail-storage) h4 {
   display:flex;
   align-items:center;
   flex-wrap:wrap;
@@ -2455,45 +2460,101 @@ dialog::backdrop {
   font-weight:550;
 }
 
-.detail-dcgm h4 span {
+:is(.detail-dcgm,.detail-nvml,.detail-storage) h4 span {
   color:var(--muted);
   font-size:11px;
   font-weight:400;
 }
 
-.detail-dcgm-grid {
+:is(.detail-dcgm-grid,.detail-nvml-grid,.detail-drive-grid) {
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));
   gap:12px;
   margin-top:12px;
 }
 
-.detail-dcgm-grid div {
+:is(.detail-dcgm-grid,.detail-nvml-grid,.detail-drive-grid) div {
   min-width:0;
   overflow-wrap:anywhere;
 }
 
-.detail-dcgm-grid dt {
+:is(.detail-dcgm-grid,.detail-nvml-grid,.detail-drive-grid) dt {
   color:var(--muted);
   font-size:11px;
 }
 
-.detail-dcgm-grid dd {
+:is(.detail-dcgm-grid,.detail-nvml-grid,.detail-drive-grid) dd {
   margin:3px 0 0;
   color:var(--ink);
   font-size:13px;
   font-variant-numeric:tabular-nums;
 }
 
-.detail-dcgm-note,.detail-process-coverage {
+:is(.detail-dcgm-note,.detail-nvml-note),.detail-process-coverage {
   margin:12px 0;
   color:var(--muted);
   font-size:11px;
   line-height:1.6;
 }
 
-.detail-dcgm-note {
+:is(.detail-dcgm-note,.detail-nvml-note) {
   margin-bottom:0;
+}
+
+.detail-jumps {
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px 20px;
+  margin:0 24px 16px;
+}
+.detail-section[tabindex] {
+  scroll-margin-top:20px;
+}
+.detail-storage .table-scroll:not(:last-child) {
+  margin-bottom:0;
+}
+.detail-storage .storage-value {
+  white-space:normal;
+}
+.detail-storage td:nth-child(-n+2) .storage-value {
+  overflow-wrap:anywhere;
+}
+@media(min-width:741px) {
+  .detail-storage .data-table :is(th,td):not(:first-child) {
+    padding-inline-start:8px;
+  }
+  .detail-storage .data-table :is(th,td):not(:last-child) {
+    padding-inline-end:8px;
+  }
+  .detail-storage td:first-child .storage-value {
+    max-width:12rem;
+  }
+}
+.detail-drive h4 {
+  margin:0;
+}
+.storage-label {
+  display:none;
+}
+.detail-storage>h4 {
+  margin:20px 0 10px;
+}
+.detail-drive {
+  background:var(--bg);
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:14px;
+  overflow-wrap:anywhere;
+}
+.detail-drive+.detail-drive {
+  margin-top:10px;
+}
+.detail-drive h4 span {
+  margin-left:auto;
+}
+.detail-drive h4 .drive-alert {
+  color:var(--amber);
+  font-weight:600;
 }
 
 .detail-warnings {
@@ -3139,7 +3200,7 @@ dialog::backdrop {
   .detail-facts {
     grid-template-columns:1fr;
   }
-  .detail-dcgm-grid {
+  :is(.detail-dcgm-grid,.detail-nvml-grid,.detail-drive-grid) {
     grid-template-columns:repeat(2,minmax(0,1fr));
   }
   .detail-gpu-metrics {
@@ -3352,6 +3413,45 @@ select,.custom-range input,.search-field input {font-size:13px;}
   .node-resources {gap:10px;}
   .pagination-text {display:none;}
   .pagination-symbol {display:inline;}
+  .detail-storage .data-table thead {
+    position:absolute;
+    width:1px;
+    height:1px;
+    overflow:hidden;
+    clip-path:inset(50%);
+  }
+  .detail-storage .data-table,.detail-storage tbody,.detail-storage tbody tr {
+    display:block;
+    width:100%;
+    white-space:normal;
+  }
+  .detail-storage tbody tr {
+    padding:8px 0;
+    border-top:1px solid var(--line-soft);
+  }
+  .detail-storage .data-table td:not(.table-empty) {
+    display:grid;
+    grid-template-columns:32% minmax(0,1fr);
+    gap:6px;
+    border:0;
+    padding:3px 15px;
+    text-align:right;
+    overflow-wrap:anywhere;
+  }
+  .detail-storage .data-table td:first-child .storage-value {
+    font-weight:600;
+    color:var(--ink);
+  }
+  .detail-storage .storage-label {
+    display:block;
+    text-align:left;
+    color:var(--muted);
+  }
+  .detail-storage .resource-meter {display:none;}
+}
+
+@media(max-width:580px) {
+  .storage-stats .period-stat-value {font-size:clamp(17px,5.5vw,22px);}
 }
 
 @media(max-width:460px) {
@@ -3360,6 +3460,7 @@ select,.custom-range input,.search-field input {font-size:13px;}
 }
 
 @media(max-width:360px) {
+  .segmented button {padding:5px 4px;}
   .node-resources {gap:5px;}
   .resource-label strong {font-size:11px;}
 }

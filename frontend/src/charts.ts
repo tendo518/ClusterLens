@@ -1,7 +1,50 @@
 import { $ } from "./dom.ts";
-import type { AppState } from "./types.ts";
-import type { SeriesKey, HistoryPoint } from "./types.ts";
-import { finite, clamp, icon, escapeHTML, dateTime, pct } from "./format.ts";
+import type {
+  AppState,
+  HistoryMetric,
+  SeriesKey,
+  HistoryPoint,
+} from "./types.ts";
+import { finite, icon, escapeHTML, dateTime, pct, rate } from "./format.ts";
+
+interface Series {
+  keys: [SeriesKey, SeriesKey];
+  legend: [string, string];
+  label: string;
+}
+
+export const series: Record<HistoryMetric, Series> = {
+  compute: {
+    keys: ["gpu", "cpu"],
+    legend: ["GPU", "CPU"],
+    label: "GPU 与 CPU 使用率",
+  },
+  memory: {
+    keys: ["gpu_memory", "memory"],
+    legend: ["GPU 显存", "系统内存"],
+    label: "GPU 显存与系统内存使用率",
+  },
+  storage: {
+    keys: ["disk_read_bytes_s", "disk_write_bytes_s"],
+    legend: ["磁盘读取", "磁盘写入"],
+    label: "磁盘读写速率",
+  },
+};
+
+// Use the same scale for reads and writes. Even an idle disk needs a nonzero axis.
+export function rateCeiling(points: HistoryPoint[]) {
+  let peak = 4;
+  for (const point of points) {
+    for (const key of series.storage.keys) {
+      const value = point[key];
+      if (finite(value)) peak = Math.max(peak, value);
+    }
+  }
+  const unit = 1024 ** Math.floor(Math.log2(peak) / 10);
+  const step =
+    Math.max(1, 10 ** Math.floor(Math.log10(peak / unit / 4))) * unit;
+  return Math.ceil(peak / (4 * step)) * 4 * step;
+}
 export type Coordinate = [number, number];
 // Nulls split paths: missing observations must not be interpolated as zero.
 export function chartSegments(
@@ -26,21 +69,25 @@ export function createChart(state: AppState) {
   function renderChart() {
     const container = $("#chart-container"),
       h = state.history;
-    const keys: [SeriesKey, SeriesKey] =
-      state.metric === "memory" ? ["gpu_memory", "memory"] : ["gpu", "cpu"];
+    const { keys, legend, label } = series[state.metric];
+    const storage = state.metric === "storage";
     if (!h?.points.some((p) => keys.some((k) => finite(p[k])))) {
-      container.innerHTML = `<div class="chart-empty">${icon("chart")}<span>此时间范围暂无有效采样</span><small>历史从监控服务启动后累积，采集缺失不表示使用率为 0。</small></div>`;
+      container.innerHTML = `<div class="chart-empty">${icon("chart")}<span>此时间范围暂无有效采样</span><small>历史从监控服务启动后累积，采集缺失不表示读数为 0。</small></div>`;
       return;
     }
     const w = Math.max(240, Math.round(container.clientWidth)),
       height = Math.round(container.clientHeight);
-    const pad = { left: 46, right: 9, top: 16, bottom: 32 },
+    const pad = { left: storage ? 96 : 46, right: 9, top: 16, bottom: 32 },
       width = w - pad.left - pad.right,
       chartHeight = height - pad.top - pad.bottom;
     const x = (ts: number) =>
       pad.left + ((ts - h.start) / (h.end - h.start)) * width;
+    const max = storage ? rateCeiling(h.points) : 100;
+    const ticks = [0, 1, 2, 3, 4].map((i) => (max * i) / 4);
     const y = (value: unknown) =>
-      pad.top + chartHeight * (1 - clamp(value) / 100);
+      pad.top +
+      chartHeight *
+        (1 - (finite(value) ? Math.min(1, Math.max(0, value / max)) : 0));
     const segments = (key: SeriesKey) => chartSegments(h.points, key, x, y);
     const path = (points: Coordinate[]) =>
       points
@@ -59,16 +106,18 @@ export function createChart(state: AppState) {
             hour12: false,
           });
     }
-    container.innerHTML = `<svg class="trend-svg" viewBox="0 0 ${w} ${height}" role="img" aria-label="${state.metric === "memory" ? "GPU 显存与系统内存" : "GPU 与 CPU"}使用率趋势，时间范围 ${escapeHTML(dateTime(h.start))} 至 ${escapeHTML(dateTime(h.end))}"><defs><linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1"><stop class="chart-fill-start" offset="0%"/><stop class="chart-fill-end" offset="100%"/></linearGradient></defs>${[0, 25, 50, 75, 100].map((v) => `<line class="chart-grid" x1="${pad.left}" x2="${w - pad.right}" y1="${y(v)}" y2="${y(v)}"/><text class="chart-axis" text-anchor="end" x="${pad.left - 10}" y="${y(v) + 3}">${v}%</text>`).join("")}${[
-      0, 1, 2, 3, 4,
-    ]
+    container.innerHTML = `<svg class="trend-svg" viewBox="0 0 ${w} ${height}" role="img" aria-label="${label}趋势，时间范围 ${escapeHTML(dateTime(h.start))} 至 ${escapeHTML(dateTime(h.end))}"><defs><linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1"><stop class="chart-fill-start" offset="0%"/><stop class="chart-fill-end" offset="100%"/></linearGradient></defs>${ticks.map((v) => `<line class="chart-grid" x1="${pad.left}" x2="${w - pad.right}" y1="${y(v)}" y2="${y(v)}"/><text class="chart-axis" text-anchor="end" x="${pad.left - 10}" y="${y(v) + 3}">${storage ? rate(v) : pct(v)}</text>`).join("")}${(width <
+    230
+      ? [0, 2, 4]
+      : [0, 1, 2, 3, 4]
+    )
       .map((i) => {
         const ts = h.start + ((h.end - h.start) * i) / 4;
         return `<text class="chart-axis" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}" x="${x(ts)}" y="${height - 5}">${tick(ts)}</text>`;
       })
       .join(
         "",
-      )}${primary.map((p) => `<path fill="url(#chart-fill)" d="${path(p)} L${p[p.length - 1][0]},${y(0)} L${p[0][0]},${y(0)} Z"/>`).join("")}${secondary.map((p) => `<path class="chart-secondary" d="${path(p)}"/>`).join("")}${primary.map((p) => `<path class="chart-primary" d="${path(p)}"/>${p.length === 1 ? `<circle class="chart-pointer" cx="${p[0][0]}" cy="${p[0][1]}" r="3"/>` : ""}`).join("")}<g id="chart-hover" visibility="hidden"><line id="chart-hover-line" class="chart-hover-line" y1="${pad.top}" y2="${y(0)}"/><circle id="chart-hover-dot" class="chart-pointer" r="4"/></g><rect id="chart-hit" x="${pad.left}" y="${pad.top}" width="${width}" height="${chartHeight}" fill="transparent"/></svg><div class="chart-tooltip" hidden></div>`;
+      )}${primary.map((p) => `<path fill="url(#chart-fill)" d="${path(p)} L${p[p.length - 1][0]},${y(0)} L${p[0][0]},${y(0)} Z"/>`).join("")}${secondary.map((p) => (p.length === 1 ? `<circle class="chart-pointer secondary" cx="${p[0][0]}" cy="${p[0][1]}" r="3"/>` : `<path class="chart-secondary" d="${path(p)}"/>`)).join("")}${primary.map((p) => `<path class="chart-primary" d="${path(p)}"/>${p.length === 1 ? `<circle class="chart-pointer" cx="${p[0][0]}" cy="${p[0][1]}" r="3"/>` : ""}`).join("")}<g id="chart-hover" visibility="hidden"><line id="chart-hover-line" class="chart-hover-line" y1="${pad.top}" y2="${y(0)}"/><circle id="chart-hover-dot" class="chart-pointer" r="4"/></g><rect id="chart-hit" x="${pad.left}" y="${pad.top}" width="${width}" height="${chartHeight}" fill="transparent"/></svg><div class="chart-tooltip" hidden></div>`;
     const tooltip = $(".chart-tooltip", container),
       hover = $("#chart-hover", container);
     $<SVGRectElement>("#chart-hit", container).addEventListener(
@@ -94,7 +143,7 @@ export function createChart(state: AppState) {
           "visibility",
           finite(point[keys[0]]) ? "visible" : "hidden",
         );
-        tooltip.innerHTML = `<strong>${escapeHTML(dateTime(point.ts))} · ${h.bucket_seconds}s 均值</strong>${keys.map((key, i) => `<div class="tooltip-row"><span><i class="legend-dot ${i ? "gray" : "green"}"></i>${escapeHTML(i ? $("#secondary-legend").textContent : $("#primary-legend").textContent)}</span><b>${pct(point[key], 1)}</b></div>`).join("")}`;
+        tooltip.innerHTML = `<strong>${escapeHTML(dateTime(point.ts))} · ${h.bucket_seconds}s 均值</strong>${keys.map((key, i) => `<div class="tooltip-row"><span><i class="legend-dot ${i ? "gray" : "green"}"></i>${legend[i]}</span><b>${storage ? rate(point[key]) : pct(point[key], 1)}</b></div>`).join("")}`;
         tooltip.hidden = false;
         tooltip.style.left = `${Math.max(0, Math.min(w - tooltip.offsetWidth, pointX + 12))}px`;
       },

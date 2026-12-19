@@ -355,3 +355,128 @@ test("detail, cards and process views escape untrusted text and ignore nonnumeri
   assert.equal(f.query(".detail-offline img"), null);
   assert.match(f.text(".detail-offline"), /<img src=x/);
 });
+
+test("NVML renders only driver metrics, handles P0 and defers unknown process activity", (t) => {
+  const f = fixture(t, [
+    gpu(1, {
+      nvml: {
+        memory_utilization_percent: 12.5,
+        performance_state: 0,
+        pcie_rx_kb_s: 125,
+        ecc_sbe_volatile: 0,
+        ecc_dbe_volatile: null,
+      },
+      processes_available: false,
+    }),
+  ]);
+  f.host.gpu_provider = "nvml";
+  f.renderOverview();
+  f.renderDetail();
+  assert.equal(f.text(".gpu-source-badge"), "NVML");
+  assert.equal(f.query(".detail-dcgm"), null);
+  assert.match(f.text(".detail-facts"), /GPU 采集NVML/);
+  const fields = f.text(".detail-nvml-grid");
+  assert.match(fields, /显存读写活跃率 \(%\)12.5/);
+  assert.match(fields, /性能状态P0/);
+  assert.match(fields, /PCIe 接收 \(KB\/s\)125/);
+  assert.match(fields, /ECC SBE（volatile 累计次数）0/);
+  assert.match(fields, /ECC DBE（volatile 累计次数）—/);
+  f.host.gpus = [];
+  f.renderOverview();
+  assert.equal(f.text("#process-count"), "—");
+  f.host.status = "offline";
+  f.renderDetail();
+  assert.equal(f.query(".detail-nvml"), null);
+});
+
+test("storage keeps unavailable drives distinct from zero counters and escapes mount and model text", (t) => {
+  const f = fixture(t);
+  const untrusted = '<img src=x onerror="alert(1)">';
+  f.host.system = {
+    disks: [
+      {
+        mount: untrusted,
+        fs_type: "ext4",
+        percent: 0,
+        inode_percent: 95,
+        inodes_total: 100,
+        inodes_free: 5,
+      },
+    ],
+    block_devices: [
+      {
+        name: "nvme0n1",
+        read_bytes_s: 0,
+        write_bytes_s: 1024,
+        read_iops: 0,
+        write_iops: 8,
+        read_latency_ms: null,
+        write_latency_ms: 0.5,
+        busy_percent: 8,
+      },
+    ],
+    smart: [
+      {
+        device: "/dev/nvme0n1",
+        model: untrusted,
+        read_status: "ok",
+        passed: true,
+        media_errors: 0,
+        percentage_used: 104,
+      },
+      { device: "/dev/sda", read_status: "standby" },
+      { device: "/dev/sdb", read_status: "unavailable" },
+      {
+        device: "/dev/sdc",
+        read_status: "partial",
+        passed: false,
+        pending_sectors: 2,
+      },
+    ],
+  };
+  f.renderDetail();
+  assert.equal(f.query(".detail-storage img"), null);
+  const fields = f.text(".detail-storage");
+  assert.match(fields, /95.0%/);
+  assert.match(fields, /0 B\/s \/ 1.0 KiB\/s/);
+  assert.match(fields, /— \/ 0.50/);
+  assert.match(fields, /已消耗寿命104%/);
+  assert.match(fields, /介质错误0/);
+  assert.match(fields, /待机，已跳过/);
+  assert.match(fields, /不可读取/);
+  assert.match(fields, /仅读取部分指标 · 健康告警/);
+  assert.match(fields, /待处理扇区2/);
+  f.host.status = "offline";
+  f.renderDetail();
+  assert.equal(f.query(".detail-storage"), null);
+});
+
+test("system disk observations label the temperature source and the smartd sample time", (t) => {
+  const f = fixture(t);
+  f.host.system = {
+    smart: [
+      {
+        device: "/dev/nvme0n1",
+        source: "hwmon",
+        read_status: "ok",
+        temperature_c: 37,
+      },
+      {
+        device: "/dev/sda",
+        source: "smartd",
+        read_status: "ok",
+        observed_at: 1760000000,
+        temperature_c: 28,
+        pending_sectors: 0,
+      },
+    ],
+  };
+  f.renderDetail();
+  const [sensor, ata] = f.document.querySelectorAll(".detail-drive");
+  assert.match(sensor.textContent, /内核传感器 · 仅温度/);
+  assert.match(sensor.textContent, /温度37/);
+  assert.doesNotMatch(sensor.textContent, /通电时间|健康检查通过/);
+  assert.match(ata.textContent, /smartd 记录 · 2025/);
+  assert.match(ata.textContent, /待处理扇区0/);
+  assert.doesNotMatch(ata.textContent, /健康检查通过|暂无记录/);
+});

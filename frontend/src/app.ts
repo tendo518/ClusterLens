@@ -1,5 +1,5 @@
 import { $, createToast } from "./dom.ts";
-import { createAuth } from "./auth.ts";
+import { consumeUrlToken, createAuth } from "./auth.ts";
 import { createApi } from "./api.ts";
 import { createState } from "./state.ts";
 import { readPinnedHosts } from "./preferences.ts";
@@ -43,7 +43,7 @@ const controller = createController(state, auth, api, {
   ...history,
   ...navigation,
 });
-bindAuthControls(auth, api, controller, toast);
+const authenticateUrlToken = bindAuthControls(auth, api, controller, toast);
 bindWorkspaceControls(state, nodes, detail, processes.renderProcesses);
 bindHistoryControls(
   state,
@@ -93,4 +93,6 @@ setInterval(() => {
 document.addEventListener("visibilitychange", () => {
   if (canRefresh()) void controller.refreshOverview(true);
 });
-void controller.refreshOverview(true);
+const urlToken = consumeUrlToken();
+if (urlToken) void authenticateUrlToken(urlToken);
+else void controller.refreshOverview(true);

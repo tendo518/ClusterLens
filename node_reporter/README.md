@@ -1,21 +1,49 @@
 # Node Reporter
 
-Node Reporter / 节点上报程序在被监控节点本机采集，再向中心上报；不导入后端包，不读取 inventory，不使用 SSH 拉取数据。节点（node）是机器，节点上报（node reporting）是行为；Node.js 专指 JavaScript 运行时。旧标识的保留规则见[术语与兼容标识](../docs/integration.md#术语与兼容标识)。
+Node Reporter 在 Linux 节点本机采集指标，并向 ClusterLens 中心发送经过认证的 JSON 报告。它只依赖 Python 3.6+ 标准库。
 
-## Python（已实现）
-
-源码为 `python/reporter.py`，Linux / Python 3.6+，只使用标准库；GPU 默认优先使用已有的 `nvidia-smi`，可逐节点显式选择本机已准备的 DCGM exporter。无需在节点安装 uv 或后端 Python 包；DCGM 模式需要部署方另行准备额外服务，不自动安装 / 启动 / 提权。配置、进程补充与额外指标见 [GPU 数据源](../docs/gpu-metrics.md)。
+## 使用
 
 ```bash
-python3 node_reporter/python/reporter.py --config /path/to/node.json
+python3 -I -S agent.py --check-config node.json
+python3 -I -S agent.py --config node.json
+python3 -I -S agent.py --config node.json --loop
 ```
 
-不带配置仅输出本机诊断；带配置执行一次采集与鉴权上报。周期执行、解释器路径、账户与防止重叠由部署方管理。
+`agent.py` 是构建生成的独立文件。节点不需要安装 ClusterLens 后端、uv、Node.js 或 npm。
 
-发布工具将该文件原样输出为 `agent.py` 并在 release.json 中提供摘要；部署产物保留旧文件名仅为兼容已有安装，不代表组件名称。中心归档不包含节点上报程序。部署方消费产物，而不是读取此源码路径。测试仅通过专用加载器导入此文件，不把它重新包装成后端模块。
+## 快照模式
 
-## Node.js（本版本明确排除）
+relay 或其他受控部署器可以通过标准输入传入公开探针选项
 
-本次交付明确只支持 Python 节点上报程序，不提供 Node.js 占位产物，也不把 Node.js 设为受管节点前提；选择不支持的实现直接失败，不能回退。实现前应先完成[协议一致性](../docs/protocols.md)与发布能力声明；若实现，优先使用 Node.js 内置 API，并验证与 Python 版本相同的字段、单位、NULL、时钟、鉴权、TLS、重定向和错误行为。
+```bash
+printf '%s' '{"interval":30,"gpu":{"provider":"nvml"}}' \
+  | python3 -I -B -S agent.py --snapshot
+```
 
-节点上报实现及可执行文件位置由部署配置显式指定；当前仅支持 Python，未来若增加 Node.js 实现也遵循此规则，不隐式探测后切换语言。新增实现不得改变已有节点的令牌或强制所有节点同时升级。
+快照模式不读取私密节点配置，不读取令牌，不发起网络请求。输入只允许 `interval`、`gpu` 和 `storage`，大小上限为 16 KiB。
+
+## 采集来源
+
+- 系统和挂载点使用 Linux `/proc`、`/sys` 和 `statvfs`
+- 块设备 I/O 使用 `/proc/diskstats`
+- GPU 支持 NVIDIA-SMI、NVML 和 DCGM
+- 存储支持 smartctl、smartd 日志和 NVMe hwmon
+
+## 节点配置
+
+```json
+{
+  "version": 1,
+  "host": "gpu-01",
+  "url": "https://monitor.example.test/api/node/report",
+  "token": "private-node-token",
+  "auth": "hmac-sha256",
+  "interval": 30,
+  "timeout": 8,
+  "gpu": {"provider": "nvml", "processes": "nvml"},
+  "storage": {"smart": true, "source": "system"}
+}
+```
+
+Reporter 会拒绝重定向、代理环境、错误路径、错误周期和无效配置。HMAC 签名覆盖请求路径和 JSON 正文。

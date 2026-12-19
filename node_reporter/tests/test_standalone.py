@@ -1,7 +1,7 @@
 """Node reporter conformance uses only the standard library, not the center venv."""
 
 import ast
-import importlib.util
+import io
 import json
 import subprocess
 import sys
@@ -10,14 +10,32 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-PROJECT = Path(__file__).resolve().parents[2]
-REPORTER = PROJECT / "node_reporter/python/reporter.py"
-spec = importlib.util.spec_from_file_location("standalone_reporter_test", REPORTER)
-agent = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(agent)
+from _standalone import PROJECT, REPORTER, agent
 
 
 class StandaloneTests(unittest.TestCase):
+    def test_oversized_processes_preserve_storage_and_device_measurements(self):
+        for rows in ([{"pid": 1}] * 4097, [{"pid": 1, "name": "测" * 800}] * 512):
+            report = {
+                "system": {"disk_read_bytes_s": 0},
+                "gpus": [
+                    {"index": 0, "power_w": 30, "processes": rows},
+                    {"index": 1, "power_w": 0, "processes": []},
+                ],
+            }
+            encoded = agent.encode_report(report)
+            self.assertLessEqual(len(encoded), 1024**2)
+            payload = json.loads(encoded)
+            self.assertEqual(payload["system"], report["system"])
+            self.assertEqual(payload["gpus"][0]["power_w"], 30)
+            self.assertFalse(payload["gpus"][0]["processes_available"])
+            self.assertEqual(payload["gpus"][0]["processes"], [])
+            self.assertEqual(payload["gpus"][1], report["gpus"][1])
+            self.assertTrue(payload["warnings"])
+            self.assertIs(report["gpus"][0]["processes"], rows)
+        with self.assertRaises(ValueError):
+            agent.encode_report({"body": "x" * 1024**2})
+
     def test_source_targets_python36_and_imports_only_standard_library(self):
         tree = ast.parse(REPORTER.read_text(), feature_version=(3, 6))
         for node in ast.walk(tree):
@@ -45,6 +63,93 @@ class StandaloneTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("Node Reporter", result.stdout)
             self.assertNotIn("agent", result.stdout.lower())
+
+    def test_source_and_isolated_single_file_have_the_same_config_check(self):
+        fixture = PROJECT / "contracts/agent-config-v1.json"
+        source = PROJECT / "node_reporter/python/reporter.py"
+        with tempfile.TemporaryDirectory() as temporary:
+            script = Path(temporary) / "agent.py"
+            script.write_bytes(REPORTER.read_bytes())
+            config = Path(temporary) / "node.json"
+            config.write_bytes(fixture.read_bytes())
+            for flags in ([str(source)], ["-I", str(script)]):
+                with self.subTest(flags=flags):
+                    result = subprocess.run(
+                        [
+                            sys.executable,
+                            "-B",
+                            "-S",
+                            *flags,
+                            "--check-config",
+                            config.name,
+                        ],
+                        cwd=temporary,
+                        capture_output=True,
+                        text=True,
+                        check=True,
+                    )
+                    self.assertEqual(result.stdout.strip(), "节点上报配置有效")
+                    self.assertEqual(result.stderr, "")
+            self.assertEqual(set(Path(temporary).iterdir()), {script, config})
+
+    def test_conflicting_modes_fail_before_collecting_or_sending(self):
+        for options in (
+            ["--loop"],
+            ["--loop", "--check-config", "node.json"],
+            ["--config", "node.json", "--check-config", "node.json"],
+            ["--nvml-probe", "none", "--config", "node.json"],
+        ):
+            with (
+                self.subTest(options=options),
+                patch.object(sys, "argv", ["agent.py"] + options),
+                patch.object(sys, "stderr"),
+                patch.object(agent, "load_reporter_config", side_effect=AssertionError),
+                patch.object(agent, "read_nvml", side_effect=AssertionError),
+                patch.object(agent, "collect", side_effect=AssertionError),
+                self.assertRaises(SystemExit) as error,
+            ):
+                agent.main()
+            self.assertEqual(error.exception.code, 2)
+
+    def test_snapshot_accepts_only_public_probe_options(self):
+        with patch.object(agent, "collect", return_value={"system": {}}) as collect:
+            settings = {
+                "gpu": {"provider": "nvml"},
+                "interval": 45,
+                "storage": {"smart": True, "source": "system"},
+            }
+            self.assertEqual(
+                agent.local_snapshot(io.BytesIO(json.dumps(settings).encode())),
+                {"system": {}},
+            )
+            self.assertEqual(collect.call_args.kwargs["gpu"]["provider"], "nvml")
+            self.assertEqual(collect.call_args.kwargs["storage"]["source"], "system")
+            for bad in (
+                {"url": "https://example.com/"},
+                {"token": "private"},
+                {"interval": True},
+                {"gpu": None},
+                {"storage": {"command": "not allowed"}},
+            ):
+                with self.assertRaises(ValueError):
+                    agent.local_snapshot(io.BytesIO(json.dumps(bad).encode()))
+            with self.assertRaises(ValueError):
+                agent.local_snapshot(io.BytesIO(b" " * 16385))
+            collect.assert_called_once()
+
+    def test_loop_retries_failures_and_skips_missed_ticks(self):
+        config = {"interval": 5}
+        with (
+            patch.object(agent.signal, "signal"),
+            patch.object(agent, "report_once", side_effect=[False, True]) as send,
+            patch.object(agent.time, "monotonic", side_effect=[0, 12, 15, 16]),
+            patch.object(
+                agent.time, "sleep", side_effect=[None, KeyboardInterrupt]
+            ) as sleep,
+        ):
+            self.assertEqual(agent.report_loop(config), 0)
+        self.assertEqual(send.call_count, 2)
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [3, 4])
 
     def test_invalid_configuration_reports_reporter_terminology_without_credentials(
         self,

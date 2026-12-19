@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from _release_fixture import PROJECT, shared_release
+
 from project_tools.assets import public_files, verify_receipt
 from project_tools.release import (
     archive_bytes,
@@ -20,6 +21,7 @@ from project_tools.release import (
     runtime_files,
     verify_dependencies,
 )
+from project_tools.reporter import reporter_bytes
 from project_tools.wheels import locked_wheels, sha256, verify_cache
 
 
@@ -28,6 +30,29 @@ class ReleaseTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
+
+    def test_reporter_builder_checks_the_entire_module_graph(self):
+        source = self.root / "node_reporter/python"
+        probes = source / "probes"
+        probes.mkdir(parents=True)
+        (source / "reporter.py").write_text("from probes.first import probe\n")
+        first, second = probes / "first.py", probes / "second.py"
+        caller = "from probes.second import helper\ndef probe(): return helper()\n"
+        helper = "def helper(): return 0\n"
+        for error, first_code, second_code in (
+            ("循环依赖", caller, "from probes.first import probe\n" + helper),
+            ("标准库", caller, "def helper():\n    import requests\n"),
+            ("名称冲突", caller + "LIMIT = 1\n", helper + "LIMIT = 2\n"),
+            ("导入无效", caller, "def different(): return 0\n"),
+        ):
+            first.write_text(first_code)
+            second.write_text(second_code)
+            with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
+                reporter_bytes(self.root)
+        second.unlink()
+        second.symlink_to(first)
+        with self.assertRaisesRegex(ValueError, "符号链接"):
+            reporter_bytes(self.root)
 
     def test_deterministic_complete_release_and_exact_independent_reporter(self):
         first = shared_release()
@@ -47,12 +72,23 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(metadata["center"]["target"]["python"], "3.13")
         self.assertEqual(set(metadata["agents"]), {"python"})
         self.assertEqual(
-            metadata["agents"]["python"]["gpu_providers"], ["nvidia-smi", "dcgm"]
+            metadata["agents"]["python"]["gpu_providers"],
+            ["nvidia-smi", "dcgm", "nvml"],
         )
-        agent = (second / "agent.py").read_bytes()
         self.assertEqual(
-            agent, (PROJECT / "node_reporter/python/reporter.py").read_bytes()
+            metadata["agents"]["python"]["node_auth"], ["bearer", "hmac-sha256"]
         )
+        self.assertEqual(
+            metadata["agents"]["python"]["storage_probes"],
+            ["block_io", "smartctl", "smartd", "nvme_hwmon"],
+        )
+        self.assertEqual(metadata["center"]["mcp_transport"], "streamable-http")
+        self.assertTrue(metadata["center"]["mcp_loopback"])
+        self.assertTrue(metadata["agents"]["python"]["snapshot_options"])
+        agent = (second / "agent.py").read_bytes()
+        self.assertEqual(agent, reporter_bytes(PROJECT))
+        self.assertEqual(agent, (first / "agent.py").read_bytes())
+        self.assertNotIn(b"from probes.", agent)
         ast.parse(agent.decode(), feature_version=(3, 6))
         for name, entry in metadata["files"].items():
             self.assertEqual(sha256((second / name).read_bytes()), entry["sha256"])
@@ -160,7 +196,7 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "符号链接"):
             list(runtime_files(package, {".py"}))
 
-    def test_sdist_contains_reporter_source_and_not_the_old_source_path(self):
+    def test_sdist_contains_deployment_inputs_and_builds_the_same_reporter(self):
         output = self.root / "sdist"
         subprocess.run(
             [
@@ -181,10 +217,26 @@ class ReleaseTests(unittest.TestCase):
         )
         with tarfile.open(next(output.glob("*.tar.gz"))) as archive:
             names = archive.getnames()
-            self.assertTrue(
-                any(n.endswith("/node_reporter/python/reporter.py") for n in names)
-            )
             self.assertFalse(any("/agents/python/agent.py" in n for n in names))
+            self.assertFalse(any("/config/" in n or "/private/" in n for n in names))
+            archive.extractall(self.root / "unpacked", filter="data")
+        source = next((self.root / "unpacked").iterdir())
+        self.assertEqual(reporter_bytes(source), reporter_bytes(PROJECT))
+        for name in (
+            "Justfile",
+            "examples/deploy.json",
+            "examples/deploy-cluster.json",
+            "examples/codex-mcp.toml",
+            "examples/mcp_client.py",
+            "project_tools/deploy.py",
+            "project_tools/reporter.py",
+            "docs/deployment.md",
+            "docs/mcp.md",
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    (source / name).read_bytes(), (PROJECT / name).read_bytes()
+                )
 
     def test_source_subdirectories_cannot_be_release_outputs(self):
         project = self.root / "project"

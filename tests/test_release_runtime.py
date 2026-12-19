@@ -17,7 +17,79 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from _release_fixture import install_runtime, shared_release
+
 from project_tools.configure import generate
+
+
+def report_storage_fixture(release, private, base, work, environment):
+    """Exercise packaged SMART parsing and signing without touching a host disk."""
+    config_file = private / "agents/node-storage.json"
+    config = json.loads(config_file.read_text())
+    config["url"] = base + "/api/node/report"
+    config_file.write_text(json.dumps(config))
+    smartctl = work / "smartctl"
+    smartctl.write_text(
+        f"#!{sys.executable}\n"
+        "import json, sys\n"
+        "assert sys.argv[1:] == ['--json', '--info', '--health', '--attributes', '/dev/nvme0n1']\n"
+        "print(json.dumps({'smart_status': {'passed': True}, 'serial_number': 'private-serial',"
+        "'nvme_smart_health_information_log': {'temperature': 40, 'percentage_used': 92, 'media_errors': 0}}))\n"
+    )
+    smartctl.chmod(0o700)
+    sender = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-B",
+            "-S",
+            "-c",
+            """
+import runpy, sys
+ns = runpy.run_path(sys.argv[1])
+config = ns["load_reporter_config"](sys.argv[2])
+g = ns["make_report"].__globals__
+g["system_data"] = lambda: {"cpu_percent": 0, "disk_read_bytes_s": 4096, "block_devices": []}
+g["nvml_gpu_data"] = lambda config, path: ([{
+    "index": 0, "name": "fixture", "processes": [], "processes_available": False,
+    "nvml": {"performance_state": 0, "sm_clock_mhz": 1420}
+}], [])
+payload = ns["make_report"](config)
+assert payload["system"]["smart"][0]["percentage_used"] == 92
+assert config["auth"] == "hmac-sha256"
+assert ns["send_report"](config, payload)["accepted"] is True
+""",
+            str(release / "agent.py"),
+            str(config_file),
+        ],
+        env={**environment, "PATH": str(work)},
+        cwd=work,
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+    if sender.returncode != 0:
+        raise AssertionError(sender.stderr)
+
+
+def query_storage_node(base, token):
+    query = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": "node_metrics", "arguments": {"host": "node-storage"}},
+    }
+    request = Request(
+        base + "/mcp",
+        data=json.dumps(query).encode(),
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json, text/event-stream",
+            "Authorization": "Bearer " + token,
+        },
+    )
+    with urlopen(request, timeout=5) as response:
+        return json.load(response)["result"]["structuredContent"]
 
 
 class ReleaseRuntimeTests(unittest.TestCase):
@@ -79,8 +151,16 @@ class ReleaseRuntimeTests(unittest.TestCase):
                 [
                     {"name": "node-a", "address": "192.0.2.1", "groups": []},
                     {"name": "node-dcgm", "address": "192.0.2.2", "gpu": gpu_settings},
+                    {
+                        "name": "node-storage",
+                        "address": "192.0.2.3",
+                        "auth": "hmac-sha256",
+                        "gpu": {"provider": "nvml", "processes": "none"},
+                        "storage": {"smart": True, "devices": ["/dev/nvme0n1"]},
+                    },
                 ],
                 "http://127.0.0.1:8080/api/agent/report",
+                mcp=True,
             )
             environment = {
                 key: value
@@ -204,6 +284,13 @@ class ReleaseRuntimeTests(unittest.TestCase):
                     check=False,
                 )
                 self.assertEqual(dcgm_sender.returncode, 0, dcgm_sender.stderr)
+                report_storage_fixture(release, private, base, runtime, environment)
+                detail = query_storage_node(base, configuration["mcp_token"])
+                self.assertEqual(detail["status"], "warning")
+                self.assertEqual(detail["max_disk_temperature_c"], 40)
+                self.assertEqual(detail["gpus"][0]["nvml"]["performance_state"], 0)
+                self.assertEqual(detail["system"]["smart"][0]["percentage_used"], 92)
+                self.assertNotIn("private-serial", json.dumps(detail))
                 request = Request(
                     base + "/api/overview",
                     headers={
@@ -212,7 +299,11 @@ class ReleaseRuntimeTests(unittest.TestCase):
                 )
                 with urlopen(request, timeout=5) as response:
                     overview = json.load(response)
-                node, dcgm_node = overview["hosts"]
+                node, dcgm_node, storage_node = overview["hosts"]
+                self.assertEqual(
+                    storage_node["system"], {**detail["system"], "hostname": "—"}
+                )
+                self.assertNotIn("private-serial", json.dumps(storage_node))
                 self.assertEqual(node["status"], "online")
                 self.assertEqual(node["system"]["cpu_percent"], 0)
                 self.assertIsNone(node["system"]["memory_percent"])
@@ -241,7 +332,13 @@ class ReleaseRuntimeTests(unittest.TestCase):
             self.assertEqual(center.returncode, 0)
             with closing(sqlite3.connect(database)) as db:
                 self.assertEqual(
-                    db.execute("SELECT COUNT(*) FROM samples").fetchone()[0], 2
+                    db.execute("SELECT COUNT(*) FROM samples").fetchone()[0], 3
+                )
+                self.assertEqual(
+                    db.execute(
+                        "SELECT disk_temperature_c FROM storage_samples WHERE host='node-storage'"
+                    ).fetchone()[0],
+                    40,
                 )
                 self.assertEqual(db.execute("PRAGMA quick_check").fetchone()[0], "ok")
 

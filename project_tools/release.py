@@ -20,11 +20,14 @@ import zipfile
 from email.parser import BytesParser
 from pathlib import Path
 
+from monitor.auth import NODE_AUTH_MODES
 from monitor.config import CONFIG_VERSION
 from monitor.schemas.gpu import GPU_PROVIDERS
+from monitor.schemas.storage import STORAGE_PROBES
 
 from .assets import assemble
 from .files import private_write
+from .reporter import reporter_bytes
 from .wheels import (
     TARGET,
     require_build_python,
@@ -74,13 +77,7 @@ def check_source(project):
             raise ValueError("发布包不允许符号链接：" + str(parent))
     for path in runtime_files(package, {".py"}, {"static"}):
         ast.parse(path.read_text(), filename=str(path), feature_version=(3, 13))
-    reporter = project / "node_reporter/python/reporter.py"
-    for path in (reporter.parent.parent, reporter.parent, reporter):
-        if path.is_symlink():
-            raise ValueError("发布包不允许符号链接：" + str(path))
-    body = reporter.read_bytes()
-    ast.parse(body.decode(), feature_version=(3, 6))
-    return body
+    return reporter_bytes(project)
 
 
 def wheel_metadata(filename, content):
@@ -289,6 +286,9 @@ def build(directory, wheelhouse=None, frontend=None):
                 "artifact": "agent.py",
                 "minimum_python": "3.6",
                 "gpu_providers": list(GPU_PROVIDERS),
+                "node_auth": list(NODE_AUTH_MODES),
+                "storage_probes": list(STORAGE_PROBES),
+                "snapshot_options": True,
                 "config_version": 1,
                 "report_version": 1,
             }
@@ -296,6 +296,8 @@ def build(directory, wheelhouse=None, frontend=None):
         "center": {
             "installation": "venv-ensurepip-pip",
             "module": "monitor",
+            "mcp_transport": "streamable-http",
+            "mcp_loopback": True,
             "target": TARGET,
             "requirements": "requirements.txt",
             "bootstrap_requirements": "bootstrap-requirements.txt",

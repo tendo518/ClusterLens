@@ -20,6 +20,32 @@ export interface AuthOptions {
   revision?: () => string;
 }
 
+/** Consume an optional viewer token and erase it from the visible URL. */
+export function consumeUrlToken(
+  href = typeof window === "undefined" ? "" : window.location.href,
+  replace = (clean: string) => {
+    if (typeof window !== "undefined")
+      window.history.replaceState(null, "", clean);
+  },
+): string {
+  let url: URL;
+  try {
+    const base =
+      typeof window === "undefined"
+        ? "http://localhost/"
+        : window.location.href;
+    url = new URL(href, base);
+  } catch {
+    return "";
+  }
+  const values = url.searchParams.getAll("token");
+  if (!values.length) return "";
+  url.searchParams.delete("token");
+  const query = url.searchParams.toString();
+  replace(`${url.pathname}${query ? `?${query}` : ""}${url.hash}`);
+  return values.length === 1 ? values[0].trim() : "";
+}
+
 /** Credential lifecycle, independent of the DOM, fetch and browser timers. */
 export function createAuth({
   local,

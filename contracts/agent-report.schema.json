@@ -1,5 +1,174 @@
 {
   "$defs": {
+    "BlockDevice": {
+      "properties": {
+        "busy_percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Busy Percent",
+          "x-error": "无效的数值字段：busy_percent"
+        },
+        "in_flight": {
+          "anyOf": [
+            {
+              "maximum": 4294967295,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的在途 I/O 数量"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "In Flight"
+        },
+        "name": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_!.-]{0,63}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "read_bytes_s": {
+          "anyOf": [
+            {
+              "maximum": 10000000000000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "maximum": 10000000000000000,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Read Bytes S",
+          "x-error": "无效的数值字段：read_bytes_s"
+        },
+        "read_iops": {
+          "anyOf": [
+            {
+              "maximum": 10000000000000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "maximum": 10000000000000000,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Read Iops",
+          "x-error": "无效的数值字段：read_iops"
+        },
+        "read_latency_ms": {
+          "anyOf": [
+            {
+              "maximum": 4294967296,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "maximum": 4294967296,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Read Latency Ms",
+          "x-error": "无效的数值字段：read_latency_ms"
+        },
+        "write_bytes_s": {
+          "anyOf": [
+            {
+              "maximum": 10000000000000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "maximum": 10000000000000000,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Write Bytes S",
+          "x-error": "无效的数值字段：write_bytes_s"
+        },
+        "write_iops": {
+          "anyOf": [
+            {
+              "maximum": 10000000000000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "maximum": 10000000000000000,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Write Iops",
+          "x-error": "无效的数值字段：write_iops"
+        },
+        "write_latency_ms": {
+          "anyOf": [
+            {
+              "maximum": 4294967296,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "maximum": 4294967296,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Write Latency Ms",
+          "x-error": "无效的数值字段：write_latency_ms"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "BlockDevice",
+      "type": "object"
+    },
     "DCGMMetrics": {
       "description": "Additional current-snapshot telemetry; never replaces utilization/history.\n\nRatios have already been converted to percentages by the Node Reporter.\nMissing/unsupported/DCGM blank values are null, not measured zeroes.",
       "properties": {
@@ -29,7 +198,7 @@
               "maximum": 9007199254740991,
               "minimum": 0,
               "type": "integer",
-              "x-error": "无效的 DCGM ECC 计数"
+              "x-error": "无效的 GPU ECC 计数"
             },
             {
               "type": "null"
@@ -44,7 +213,7 @@
               "maximum": 9007199254740991,
               "minimum": 0,
               "type": "integer",
-              "x-error": "无效的 DCGM ECC 计数"
+              "x-error": "无效的 GPU ECC 计数"
             },
             {
               "type": "null"
@@ -290,6 +459,71 @@
           "title": "Available Bytes",
           "x-error": "无效的数值字段：available_bytes"
         },
+        "fs_type": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 0,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fs Type",
+          "x-error": "无效的字符串字段：fs_type"
+        },
+        "inode_percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Inode Percent",
+          "x-error": "无效的数值字段：inode_percent"
+        },
+        "inodes_free": {
+          "anyOf": [
+            {
+              "maximum": 1152921504606846976,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 inode 数量"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Inodes Free"
+        },
+        "inodes_total": {
+          "anyOf": [
+            {
+              "maximum": 1152921504606846976,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 inode 数量"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Inodes Total"
+        },
         "mount": {
           "maxLength": 1024,
           "minLength": 0,
@@ -478,6 +712,17 @@
           "type": "string",
           "x-error": "无效的字符串字段：GPU name"
         },
+        "nvml": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NVMLMetrics"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "power_limit_w": {
           "anyOf": [
             {
@@ -596,6 +841,187 @@
       "title": "GPU",
       "type": "object"
     },
+    "NVMLMetrics": {
+      "properties": {
+        "ecc_dbe_volatile": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 GPU ECC 计数"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ecc Dbe Volatile"
+        },
+        "ecc_sbe_volatile": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 GPU ECC 计数"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ecc Sbe Volatile"
+        },
+        "memory_clock_mhz": {
+          "anyOf": [
+            {
+              "maximum": 1000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "maximum": 1000000,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Memory Clock Mhz",
+          "x-error": "无效的数值字段：memory_clock_mhz"
+        },
+        "memory_utilization_percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Memory Utilization Percent",
+          "x-error": "无效的数值字段：memory_utilization_percent"
+        },
+        "pcie_link_gen": {
+          "anyOf": [
+            {
+              "maximum": 16,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 PCIe 代际"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pcie Link Gen"
+        },
+        "pcie_link_width": {
+          "anyOf": [
+            {
+              "maximum": 128,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 PCIe 通道数"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pcie Link Width"
+        },
+        "pcie_rx_kb_s": {
+          "anyOf": [
+            {
+              "maximum": 4294967294,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "maximum": 4294967294,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pcie Rx Kb S",
+          "x-error": "无效的数值字段：pcie_rx_kb_s"
+        },
+        "pcie_tx_kb_s": {
+          "anyOf": [
+            {
+              "maximum": 4294967294,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "maximum": 4294967294,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pcie Tx Kb S",
+          "x-error": "无效的数值字段：pcie_tx_kb_s"
+        },
+        "performance_state": {
+          "anyOf": [
+            {
+              "maximum": 15,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 NVML 性能状态"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Performance State"
+        },
+        "sm_clock_mhz": {
+          "anyOf": [
+            {
+              "maximum": 1000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "maximum": 1000000,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sm Clock Mhz",
+          "x-error": "无效的数值字段：sm_clock_mhz"
+        }
+      },
+      "title": "NVMLMetrics",
+      "type": "object"
+    },
     "Process": {
       "properties": {
         "memory_mb": {
@@ -663,8 +1089,358 @@
       "title": "Process",
       "type": "object"
     },
+    "SmartDevice": {
+      "properties": {
+        "available_spare_percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 SMART 百分比"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Available Spare Percent"
+        },
+        "crc_errors": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 SMART 计数"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Crc Errors"
+        },
+        "critical_warning": {
+          "anyOf": [
+            {
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 NVMe 告警位"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Critical Warning"
+        },
+        "device": {
+          "pattern": "^/dev/((sd|hd|vd|xvd)[a-z]{1,3}|nvme[0-9]{1,4}(n[0-9]{1,6})?)$",
+          "title": "Device",
+          "type": "string"
+        },
+        "error_log_entries": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 SMART 计数"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Log Entries"
+        },
+        "media_errors": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 SMART 计数"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Media Errors"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 0,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model",
+          "x-error": "无效的字符串字段：model"
+        },
+        "observed_at": {
+          "anyOf": [
+            {
+              "maximum": 1000000000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "maximum": 1000000000000,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Observed At",
+          "x-error": "无效的数值字段：observed_at"
+        },
+        "passed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Passed"
+        },
+        "pending_sectors": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 SMART 计数"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pending Sectors"
+        },
+        "percentage_used": {
+          "anyOf": [
+            {
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 SSD 寿命消耗值"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Percentage Used"
+        },
+        "power_cycles": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 SMART 计数"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Power Cycles"
+        },
+        "power_on_hours": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 SMART 计数"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Power On Hours"
+        },
+        "prefail_now": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prefail Now"
+        },
+        "protocol": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 0,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Protocol",
+          "x-error": "无效的字符串字段：protocol"
+        },
+        "read_status": {
+          "enum": [
+            "ok",
+            "partial",
+            "standby",
+            "unavailable"
+          ],
+          "title": "Read Status",
+          "type": "string"
+        },
+        "reallocated_sectors": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 SMART 计数"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reallocated Sectors"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "enum": [
+                "smartctl",
+                "smartd",
+                "hwmon"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "spare_threshold_percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 SMART 百分比"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Spare Threshold Percent"
+        },
+        "temperature_c": {
+          "anyOf": [
+            {
+              "maximum": 200,
+              "minimum": -80,
+              "type": "integer",
+              "x-error": "无效的 SMART 温度"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Temperature C"
+        },
+        "uncorrectable_sectors": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 SMART 计数"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uncorrectable Sectors"
+        },
+        "unsafe_shutdowns": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的 SMART 计数"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unsafe Shutdowns"
+        }
+      },
+      "required": [
+        "device",
+        "read_status"
+      ],
+      "title": "SmartDevice",
+      "type": "object"
+    },
     "System": {
       "properties": {
+        "block_device_count": {
+          "anyOf": [
+            {
+              "maximum": 2147483648,
+              "minimum": 0,
+              "type": "integer",
+              "x-error": "无效的块设备数"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Block Device Count"
+        },
+        "block_devices": {
+          "items": {
+            "$ref": "#/$defs/BlockDevice"
+          },
+          "maxItems": 128,
+          "title": "Block Devices",
+          "type": "array",
+          "x-error": "无效的列表字段：block_devices"
+        },
         "cpu_count": {
           "anyOf": [
             {
@@ -725,6 +1501,26 @@
           "title": "Disk Read Bytes S",
           "x-error": "无效的数值字段：disk_read_bytes_s"
         },
+        "disk_read_iops": {
+          "anyOf": [
+            {
+              "maximum": 10000000000000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "maximum": 10000000000000000,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Disk Read Iops",
+          "x-error": "无效的数值字段：disk_read_iops"
+        },
         "disk_write_bytes_s": {
           "anyOf": [
             {
@@ -744,6 +1540,26 @@
           "default": null,
           "title": "Disk Write Bytes S",
           "x-error": "无效的数值字段：disk_write_bytes_s"
+        },
+        "disk_write_iops": {
+          "anyOf": [
+            {
+              "maximum": 10000000000000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "maximum": 10000000000000000,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Disk Write Iops",
+          "x-error": "无效的数值字段：disk_write_iops"
         },
         "disks": {
           "items": {
@@ -899,6 +1715,15 @@
           "type": "string",
           "x-error": "无效的字符串字段：os"
         },
+        "smart": {
+          "items": {
+            "$ref": "#/$defs/SmartDevice"
+          },
+          "maxItems": 32,
+          "title": "Smart",
+          "type": "array",
+          "x-error": "无效的列表字段：smart"
+        },
         "swap_percent": {
           "anyOf": [
             {
@@ -1041,7 +1866,8 @@
         {
           "enum": [
             "nvidia-smi",
-            "dcgm"
+            "dcgm",
+            "nvml"
           ],
           "type": "string"
         },

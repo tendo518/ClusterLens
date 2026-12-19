@@ -3,6 +3,7 @@
 from .config import CONFIG_VERSION, ServerConfig
 from .gpu import GPUConfig
 from .report import MAX_REPORT_BYTES, REPORT_VERSION, Report
+from .storage import StorageConfig
 from .ui import UIConfig
 
 __all__ = [
@@ -12,6 +13,7 @@ __all__ = [
     "GPUConfig",
     "Report",
     "ServerConfig",
+    "StorageConfig",
     "UIConfig",
     "export_schemas",
 ]
@@ -23,5 +25,6 @@ def export_schemas():
         "server-config": ServerConfig.model_json_schema(),
         "agent-report": Report.model_json_schema(),
         "gpu-config": GPUConfig.model_json_schema(),
+        "storage-config": StorageConfig.model_json_schema(),
         "ui-config": UIConfig.model_json_schema(),
     }

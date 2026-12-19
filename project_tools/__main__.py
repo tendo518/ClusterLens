@@ -1,11 +1,14 @@
-"""Public project CLI: python3 -m project_tools {configure,build,check-config,describe}."""
+"""ClusterLens 配置、部署、构建与契约工具。"""
 
 import argparse
 import json
 from pathlib import Path
 
+from monitor.auth import NODE_AUTH_MODES
 from monitor.config import CONFIG_VERSION, load_config
+from monitor.json_input import decode_json
 from monitor.schemas.gpu import GPU_PROVIDERS
+from monitor.schemas.storage import STORAGE_PROBES
 from monitor.ui import load_ui
 
 from .assets import assemble
@@ -16,6 +19,13 @@ from .release import build
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    deploy = commands.add_parser("deploy", help="从一份部署 JSON 准备配置并启动服务")
+    deploy.add_argument("--config", type=Path, required=True)
+    mode = deploy.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="只校验部署配置")
+    mode.add_argument(
+        "--prepare-only", action="store_true", help="生成配置和单文件上报程序后退出"
+    )
     config = commands.add_parser(
         "configure", help="从通用节点 JSON 生成配置，保留已有令牌"
     )
@@ -25,6 +35,35 @@ def main():
     config.add_argument("--interval", type=int)
     config.add_argument("--stale-after", type=int)
     config.add_argument("--retention-days", type=int)
+    config.add_argument(
+        "--node-auth",
+        choices=NODE_AUTH_MODES,
+        help="节点默认认证方式，单节点 auth 优先",
+    )
+    for command in (deploy, config):
+        command.add_argument(
+            "--rotate-node",
+            action="append",
+            default=[],
+            metavar="NAME",
+            help="轮换指定节点密钥，可重复指定",
+        )
+        command.add_argument(
+            "--rotate-mcp", action="store_true", help="轮换已启用的 MCP 访问令牌"
+        )
+    mcp = config.add_mutually_exclusive_group()
+    mcp.add_argument(
+        "--mcp",
+        action=argparse.BooleanOptionalAction,
+        help="生成或移除独立的 MCP 只读令牌",
+    )
+    mcp.add_argument(
+        "--mcp-loopback",
+        dest="mcp",
+        action="store_const",
+        const="loopback",
+        help="仅接受本机回环连接的 MCP 请求",
+    )
     config.add_argument(
         "--ui", type=Path, help="UI JSON；省略时保留已有设置，空对象恢复应用默认"
     )
@@ -64,9 +103,25 @@ def main():
                         "release_formats": [2],
                         "agents": ["python"],
                         "gpu_providers": list(GPU_PROVIDERS),
+                        "node_auth": list(NODE_AUTH_MODES),
+                        "storage_probes": list(STORAGE_PROBES),
+                        "snapshot_options": True,
+                        "mcp_transport": "streamable-http",
+                        "mcp_loopback": True,
+                        "deployment_version": 1,
                         "prepared_environment_required": True,
                     }
                 )
+            )
+        elif args.command == "deploy":
+            from .deploy import deploy as run_deployment
+
+            run_deployment(
+                args.config,
+                check=args.check,
+                prepare_only=args.prepare_only,
+                rotate_nodes=args.rotate_node,
+                rotate_mcp=args.rotate_mcp,
             )
         elif args.command == "build":
             build(args.output, wheelhouse=args.wheelhouse, frontend=args.frontend)
@@ -81,10 +136,12 @@ def main():
         elif args.command == "schemas":
             from monitor.schemas import export_schemas
 
+            from .deploy import Deployment
             from .files import private_write
 
             args.output.mkdir(parents=True, exist_ok=True)
-            for name, schema in export_schemas().items():
+            schemas = {**export_schemas(), "deployment": Deployment.model_json_schema()}
+            for name, schema in schemas.items():
                 private_write(
                     args.output / (name + ".schema.json"),
                     json.dumps(schema, ensure_ascii=False, indent=2, sort_keys=True)
@@ -113,14 +170,18 @@ def main():
             )
             generate(
                 args.output,
-                json.loads(args.nodes.read_text()),
+                decode_json(args.nodes.read_bytes()),
                 args.url,
                 interval,
                 stale,
                 retention,
                 ui=load_ui(args.ui) if args.ui else None,
+                node_auth=args.node_auth,
+                rotate_nodes=args.rotate_node,
+                rotate_mcp=args.rotate_mcp,
+                mcp=args.mcp,
             )
-            print("配置已生成；保留已有令牌。未连接服务器，也未创建或移动数据库。")
+            print("配置已生成。未连接服务器，也未创建或移动数据库。")
     except (OSError, ValueError) as exc:
         parser.exit(1, f"操作失败：{exc}\n")
 

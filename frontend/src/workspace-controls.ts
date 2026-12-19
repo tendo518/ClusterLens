@@ -88,6 +88,14 @@ export function bindWorkspaceControls(
   });
   $("#close-detail").addEventListener("click", () => dialog.close());
   dialog.addEventListener("click", (event) => {
+    const target = closest(event.target, "[data-detail-jump]")?.dataset
+      .detailJump;
+    if (target) {
+      const section = document.getElementById(target);
+      section?.focus({ preventScroll: true });
+      section?.scrollIntoView({ block: "start" });
+      return;
+    }
     const rect = dialog.getBoundingClientRect();
     if (
       event.target === dialog &&

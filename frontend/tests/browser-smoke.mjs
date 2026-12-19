@@ -154,6 +154,13 @@ try {
   assert.equal(await evaluate("document.querySelector('#demo-banner').hidden"), false);
   assert.match(await evaluate("document.querySelector('#summary').textContent"), /7\s*\/ 8 台/);
   assert.equal(await evaluate("document.querySelectorAll('#usage-rows tr').length"), 8);
+  await click("#logout-button");
+  await waitFor("document.querySelector('#auth-dialog')?.open", "logout before URL token login");
+  await cdp("Page.navigate", {url:`${base}?token=${encodeURIComponent(token)}&workspace=servers`});
+  await waitFor("!document.querySelector('#auth-dialog')?.open && document.querySelectorAll('#node-grid .node-card').length===8", "URL token authentication");
+  assert.equal(await evaluate("location.search"), "?workspace=servers", "URL token is removed from the address bar");
+  assert.equal(await evaluate("location.hash"), "");
+  assert.equal(await evaluate("localStorage.getItem('hqlab-monitor-token')"), token, "URL token uses the normal validated login path");
   await checkAuthentication({base, cdp, evaluate, click, setInput, waitFor, token});
   await screenshot("desktop.png");
   await click("#auto-refresh");
@@ -192,6 +199,20 @@ try {
   await click(pinSelector("#node-grid", priorityHost));
   await click(`#pinned-grid [data-open-node="${priorityHost}"]`);
   assert.match(await evaluate("document.querySelector('#detail-title').textContent"), /demo-v100-02/);
+  assert.equal(await evaluate("document.querySelectorAll('.detail-nvml').length"), 4);
+  assert.match(await evaluate("document.querySelector('.detail-nvml-grid').textContent"), /PCIe 接收 \(KB\/s\)/);
+  assert.match(await evaluate("document.querySelector('.detail-storage').textContent"), /inode 使用率[\s\S]*块设备 I\/O[\s\S]*SMART 磁盘健康/);
+  assert.match(await evaluate("document.querySelector('.detail-drive').textContent"), /Demo NVMe SSD[\s\S]*已消耗寿命15%/);
+  await click("[data-detail-jump='detail-storage']");
+  assert.equal(await evaluate("document.activeElement.id"), "detail-storage");
+  assert.ok(await evaluate("document.querySelector('#node-dialog').scrollTop > 0"));
+  assert.equal(await evaluate("Array.from(document.querySelectorAll('.detail-storage .table-scroll')).every(t=>t.scrollWidth<=t.clientWidth+1)"), true, "desktop storage tables fit the node inspector");
+  assert.equal(await evaluate(`(() => {
+    const target = document.querySelector(".detail-storage td .storage-value"), table = target.closest(".table-scroll"), original = target.textContent;
+    try {target.textContent = "/mnt/" + "x".repeat(160); return table.scrollWidth <= table.clientWidth + 1 && target.scrollWidth <= target.clientWidth + 1;}
+    finally {target.textContent = original;}
+  })()`), true, "long mount names wrap without hiding capacity and inode counts");
+  await screenshot("storage-inspector.png");
   for (const expected of ["0", "1"]) {
     await click(pinSelector("#node-detail", priorityHost));
     assert.equal(await evaluate("document.querySelector('#pinned-count').textContent"), expected, "inspector can pin and unpin");
@@ -310,6 +331,18 @@ try {
   const csv = readdirSync(artifacts).find(p => p.endsWith(".csv"));
   assert.ok(csv, "CSV was downloaded");
   assert.match(readFileSync(join(artifacts, csv), "utf8"), /GPU平均使用率/);
+  await click("[data-metric='storage']");
+  assert.equal(await evaluate("document.querySelector('#primary-legend').textContent"), "磁盘读取");
+  assert.match(await evaluate("document.querySelector('#chart-container svg').getAttribute('aria-label')"), /磁盘读写速率/);
+  assert.match(await evaluate("document.querySelector('#chart-container').textContent"), /MiB\/s/);
+  assert.match(await evaluate("document.querySelector('#usage-rows').textContent"), /MiB\/s[\s\S]*°C/);
+  await evaluate("document.querySelector('#history').scrollIntoView({block:'center',behavior:'instant'})");
+  await screenshot("storage-history.png");
+  await click("#export-button");
+  for (let attempt = 0; attempt < 100 && !readdirSync(artifacts).includes("hqlab-storage.csv"); attempt++) await sleep(100);
+  assert.match(readFileSync(join(artifacts, "hqlab-storage.csv"), "utf8"), /磁盘平均读取[\s\S]*单盘最高温度/);
+  await click("[data-metric='memory']");
+  assert.match(await evaluate("document.querySelector('#usage-head').textContent"), /繁忙 GPU 卡时/);
 
   await click("#user-strip [data-user]:nth-child(2)");
   const selectedUser = await evaluate("document.querySelector('#user-strip .selected').dataset.user");
@@ -440,6 +473,21 @@ try {
         await checkAppearance(scheme, `${palette}/${scheme} at ${width}px`, palette);
         if(width===390) await screenshot(`appearance-${palette}-${scheme}.png`);
         await click("#appearance-toggle");
+        if (palette === "green" && scheme === "light" && width <= 390) {
+          await click("[data-metric='storage']");
+          await evaluate("document.querySelector('#history').scrollIntoView({block:'center',behavior:'instant'})");
+          assert.equal(await evaluate("document.documentElement.scrollWidth <= window.innerWidth"), true, "mobile disk chart stays inside viewport");
+          assert.equal(await evaluate("Array.from(document.querySelectorAll('.chart-axis')).every(t=>t.getBoundingClientRect().left >= 0)"), true);
+          assert.equal(await evaluate("document.querySelector('#range-buttons').scrollWidth <= document.querySelector('#range-buttons').clientWidth"), true, "mobile ranges fit");
+          await screenshot(`storage-history-${width}.png`);
+          await click("[data-metric='compute']");
+          await click(`#node-grid [data-open-node="${priorityHost}"]`);
+          await click("[data-detail-jump='detail-storage']");
+          assert.equal(await evaluate("document.querySelector('#node-dialog').scrollWidth <= window.innerWidth"), true, "mobile NVML and SMART details fit");
+          assert.equal(await evaluate("Array.from(document.querySelectorAll('.detail-storage .table-scroll')).every(t=>t.scrollWidth<=t.clientWidth+1)"), true, "storage readings fit without horizontal scrolling");
+          await screenshot(`storage-inspector-${width}.png`);
+          await click("#close-detail");
+        }
         assert.equal(await evaluate("document.querySelector('#process-pagination').scrollWidth <= document.querySelector('#process-pagination').clientWidth"), true, `${scheme}: pagination fits at ${width}px`);
         assert.equal(await evaluate("(()=>{const table=document.querySelector('#processes>.table-scroll');return table.scrollHeight<=table.clientHeight+1;})()"), true, "process table has no independent vertical scroll");
         assert.equal(await evaluate("Array.from(document.querySelectorAll('.gpu-tile')).every(el=>el.scrollWidth<=el.clientWidth+1)"), true, "larger GPU text fits the tiles");

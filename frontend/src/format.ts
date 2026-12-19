@@ -1,4 +1,6 @@
-import type { HostStatus } from "./types.ts";
+import type { GPUProvider, HostStatus } from "./types.ts";
+export const gpuProviderLabel = (provider?: GPUProvider) =>
+  provider === "dcgm" ? "DCGM" : provider === "nvml" ? "NVML" : "NVIDIA-SMI";
 export const escapeHTML = (value: unknown) =>
   String(value ?? "").replace(
     /[&<>"']/g,
@@ -20,6 +22,10 @@ export const num = (value: unknown, digits = 0) =>
     : "—";
 export const pct = (value: unknown, digits = 0) =>
   finite(value) ? `${num(value, digits)}%` : "—";
+export const rate = (value: unknown) =>
+  finite(value) ? `${bytes(value)}/s` : "—";
+export const temperature = (value: unknown) =>
+  finite(value) ? `${num(value)} °C` : "—";
 export const clamp = (value: unknown) =>
   finite(value) ? Math.min(100, Math.max(0, value)) : 0;
 export const mean = (values: number[]) =>

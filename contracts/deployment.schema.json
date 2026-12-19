@@ -1,0 +1,375 @@
+{
+  "$defs": {
+    "GPUConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "processes": {
+          "enum": [
+            "nvidia-smi",
+            "nvml",
+            "none"
+          ],
+          "title": "Processes",
+          "type": "string"
+        },
+        "provider": {
+          "default": "nvidia-smi",
+          "enum": [
+            "nvidia-smi",
+            "dcgm",
+            "nvml"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "timeout": {
+          "default": 3,
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Timeout",
+          "type": "integer",
+          "x-error": "GPU 采集配置无效"
+        },
+        "url": {
+          "default": "http://127.0.0.1:9400/metrics",
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "title": "GPUConfig",
+      "type": "object"
+    },
+    "PublicNode": {
+      "additionalProperties": false,
+      "description": "Only public settings belong in a deployment file or a node list.",
+      "properties": {
+        "address": {
+          "maxLength": 255,
+          "minLength": 1,
+          "title": "Address",
+          "type": "string"
+        },
+        "auth": {
+          "description": "Explicit override for this node. Omit to inherit the deployment policy.",
+          "enum": [
+            "bearer",
+            "hmac-sha256"
+          ],
+          "title": "Auth",
+          "type": "string"
+        },
+        "gpu": {
+          "$ref": "#/$defs/GPUConfig"
+        },
+        "groups": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Groups",
+          "type": "array"
+        },
+        "name": {
+          "pattern": "^[A-Za-z0-9_.-]{1,128}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "storage": {
+          "$ref": "#/$defs/StorageConfig"
+        }
+      },
+      "required": [
+        "name",
+        "address"
+      ],
+      "title": "PublicNode",
+      "type": "object"
+    },
+    "StorageConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "devices": {
+          "items": {
+            "pattern": "^/dev/((sd|hd|vd|xvd)[a-z]{1,3}|nvme[0-9]{1,4}(n[0-9]{1,6})?)$",
+            "type": "string"
+          },
+          "maxItems": 32,
+          "title": "Devices",
+          "type": "array"
+        },
+        "smart": {
+          "default": false,
+          "title": "Smart",
+          "type": "boolean"
+        },
+        "source": {
+          "default": "smartctl",
+          "enum": [
+            "smartctl",
+            "system"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "timeout": {
+          "default": 5,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Timeout",
+          "type": "integer",
+          "x-error": "存储采集配置无效"
+        }
+      },
+      "title": "StorageConfig",
+      "type": "object"
+    },
+    "UIConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "avatar": {
+          "default": "CL",
+          "maxLength": 3,
+          "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+          "title": "Avatar",
+          "type": "string",
+          "x-error": "ui.avatar 应为不含控制字符且长度不超过 3 的文本"
+        },
+        "footer": {
+          "default": "ClusterLens",
+          "maxLength": 120,
+          "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+          "title": "Footer",
+          "type": "string",
+          "x-error": "ui.footer 应为不含控制字符且长度不超过 120 的文本"
+        },
+        "heading": {
+          "default": "集群运行监控",
+          "maxLength": 80,
+          "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+          "title": "Heading",
+          "type": "string",
+          "x-error": "ui.heading 应为不含控制字符且长度不超过 80 的文本"
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Icon"
+        },
+        "mark": {
+          "default": "C",
+          "maxLength": 2,
+          "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+          "title": "Mark",
+          "type": "string",
+          "x-error": "ui.mark 应为不含控制字符且长度不超过 2 的文本"
+        },
+        "name": {
+          "default": "ClusterLens",
+          "maxLength": 40,
+          "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+          "title": "Name",
+          "type": "string",
+          "x-error": "ui.name 应为不含控制字符且长度不超过 40 的文本"
+        },
+        "palette": {
+          "default": "green",
+          "enum": [
+            "green",
+            "blue",
+            "purple",
+            "amber",
+            "teal",
+            "rose"
+          ],
+          "title": "Palette",
+          "type": "string",
+          "x-error": "ui.theme 或 ui.palette 无效"
+        },
+        "subtitle": {
+          "default": "SERVER MONITORING",
+          "maxLength": 60,
+          "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+          "title": "Subtitle",
+          "type": "string",
+          "x-error": "ui.subtitle 应为不含控制字符且长度不超过 60 的文本"
+        },
+        "theme": {
+          "default": "system",
+          "enum": [
+            "system",
+            "light",
+            "dark"
+          ],
+          "title": "Theme",
+          "type": "string",
+          "x-error": "ui.theme 或 ui.palette 无效"
+        },
+        "title": {
+          "default": "ClusterLens · 服务器监控",
+          "maxLength": 120,
+          "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+          "title": "Title",
+          "type": "string",
+          "x-error": "ui.title 应为不含控制字符且长度不超过 120 的文本"
+        },
+        "workspace": {
+          "default": "服务器集群",
+          "maxLength": 60,
+          "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+          "title": "Workspace",
+          "type": "string",
+          "x-error": "ui.workspace 应为不含控制字符且长度不超过 60 的文本"
+        },
+        "workspace_subtitle": {
+          "default": "Monitoring workspace",
+          "maxLength": 80,
+          "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+          "title": "Workspace Subtitle",
+          "type": "string",
+          "x-error": "ui.workspace_subtitle 应为不含控制字符且长度不超过 80 的文本"
+        }
+      },
+      "title": "UIConfig",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Non-secret JSON, with paths relative to the deployment file.",
+  "properties": {
+    "database": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Database"
+    },
+    "interval": {
+      "default": 30,
+      "maximum": 3600,
+      "minimum": 5,
+      "title": "Interval",
+      "type": "integer"
+    },
+    "listen": {
+      "default": "127.0.0.1",
+      "title": "Listen",
+      "type": "string"
+    },
+    "local_node": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Local Node"
+    },
+    "mcp": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "const": "loopback",
+          "type": "string"
+        }
+      ],
+      "default": false,
+      "title": "Mcp"
+    },
+    "node_auth": {
+      "default": "hmac-sha256",
+      "enum": [
+        "bearer",
+        "hmac-sha256"
+      ],
+      "title": "Node Auth",
+      "type": "string"
+    },
+    "nodes": {
+      "items": {
+        "$ref": "#/$defs/PublicNode"
+      },
+      "minItems": 1,
+      "title": "Nodes",
+      "type": "array"
+    },
+    "port": {
+      "default": 8080,
+      "maximum": 65535,
+      "minimum": 1,
+      "title": "Port",
+      "type": "integer"
+    },
+    "report_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Report Url"
+    },
+    "retention_days": {
+      "default": 30,
+      "maximum": 365,
+      "minimum": 1,
+      "title": "Retention Days",
+      "type": "integer"
+    },
+    "stale_after": {
+      "anyOf": [
+        {
+          "maximum": 86400,
+          "minimum": 30,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Stale After"
+    },
+    "state_dir": {
+      "minLength": 1,
+      "title": "State Dir",
+      "type": "string"
+    },
+    "ui": {
+      "$ref": "#/$defs/UIConfig"
+    },
+    "version": {
+      "maximum": 1,
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer",
+      "x-error": "部署文件必须为 version=1"
+    }
+  },
+  "required": [
+    "version",
+    "state_dir",
+    "nodes"
+  ],
+  "title": "Deployment",
+  "type": "object"
+}

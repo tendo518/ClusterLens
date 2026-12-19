@@ -1,6 +1,5 @@
 """Read-only DCGM tests: mock GPU commands, use only local HTTP fixtures."""
 
-import importlib.util
 import io
 import json
 import os
@@ -16,10 +15,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError, URLError
 
-REPORTER = Path(__file__).resolve().parents[1] / "python/reporter.py"
-spec = importlib.util.spec_from_file_location("dcgm_reporter_test", REPORTER)
-agent = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(agent)
+from _standalone import agent
 
 ERROR = "GPU 采集配置无效"
 BASE_LABELS = 'gpu="0",UUID="GPU-one",modelName="Fixture GPU"'

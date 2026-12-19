@@ -1,9 +1,6 @@
-"""Load the independently shipped Python script for unit tests only."""
+"""Load the independently shipped Python script for cross-component tests."""
 
-from importlib.util import module_from_spec, spec_from_file_location
-from pathlib import Path
+from node_reporter.tests._standalone import REPORTER
+from node_reporter.tests._standalone import agent as remote_probe
 
-REPORTER = Path(__file__).resolve().parents[1] / "node_reporter/python/reporter.py"
-spec = spec_from_file_location("clusterlens_test_reporter", REPORTER)
-remote_probe = module_from_spec(spec)
-spec.loader.exec_module(remote_probe)
+__all__ = ["REPORTER", "remote_probe"]

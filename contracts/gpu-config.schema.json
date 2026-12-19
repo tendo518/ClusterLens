@@ -2,9 +2,9 @@
   "additionalProperties": false,
   "properties": {
     "processes": {
-      "default": "nvidia-smi",
       "enum": [
         "nvidia-smi",
+        "nvml",
         "none"
       ],
       "title": "Processes",
@@ -14,7 +14,8 @@
       "default": "nvidia-smi",
       "enum": [
         "nvidia-smi",
-        "dcgm"
+        "dcgm",
+        "nvml"
       ],
       "title": "Provider",
       "type": "string"

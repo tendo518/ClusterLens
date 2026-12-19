@@ -12,11 +12,12 @@ export function processCoverage(gpus: GPU[], hosts: Host[] = []) {
   const unavailable = gpus.filter(
     (gpu) => gpu.processes_available === false,
   ).length;
-  // An explicitly selected DCGM source with no returned devices is not proof
-  // of zero process activity (e.g. the exporter is unavailable).
+  // A missing exporter or driver leaves process activity unknown.
   const missingSource = hosts.some(
     (host) =>
-      available(host) && host.gpu_provider === "dcgm" && !host.gpus.length,
+      available(host) &&
+      (host.gpu_provider === "dcgm" || host.gpu_provider === "nvml") &&
+      !host.gpus.length,
   );
   return {
     readable: gpus.length - unavailable,

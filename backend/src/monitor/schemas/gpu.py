@@ -5,14 +5,21 @@ only the Python 3.6 standard library; cross-boundary tests keep both in agreemen
 """
 
 import re
-from typing import Literal
+from typing import Literal, get_args
 from urllib.parse import urlsplit
 
-from pydantic import ConfigDict, ValidationError, field_validator, model_validator
+from pydantic import (
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from .common import WireModel, integer, invalid
 
-GPU_PROVIDERS = ("nvidia-smi", "dcgm")
+GPUProvider = Literal["nvidia-smi", "dcgm", "nvml"]
+GPU_PROVIDERS = get_args(GPUProvider)
 GPU_CONFIG_ERROR = "GPU 采集配置无效"
 DEFAULT_DCGM_URL = "http://127.0.0.1:9400/metrics"
 
@@ -20,10 +27,14 @@ DEFAULT_DCGM_URL = "http://127.0.0.1:9400/metrics"
 class GPUConfig(WireModel):
     model_config = ConfigDict(strict=True, extra="forbid", hide_input_in_errors=True)
 
-    provider: Literal["nvidia-smi", "dcgm"] = "nvidia-smi"
+    provider: GPUProvider = "nvidia-smi"
     url: str = DEFAULT_DCGM_URL
     timeout: integer(GPU_CONFIG_ERROR, 1, 8) = 3
-    processes: Literal["nvidia-smi", "none"] = "nvidia-smi"
+    processes: Literal["nvidia-smi", "nvml", "none"] = Field(
+        default_factory=lambda data: (
+            "nvml" if data.get("provider") == "nvml" else "nvidia-smi"
+        )
+    )
 
     @field_validator("url")
     @classmethod
@@ -58,12 +69,18 @@ class GPUConfig(WireModel):
     def provider_options(self):
         if self.provider == "nvidia-smi" and self.model_fields_set - {"provider"}:
             invalid(GPU_CONFIG_ERROR)
+        if self.provider == "dcgm" and self.processes == "nvml":
+            invalid(GPU_CONFIG_ERROR)
+        if self.provider == "nvml" and (
+            self.processes == "nvidia-smi" or "url" in self.model_fields_set
+        ):
+            invalid(GPU_CONFIG_ERROR)
         return self
 
     def settings(self):
         if self.provider == "nvidia-smi":
             return {"provider": self.provider}
-        return self.model_dump()
+        return self.model_dump(exclude={"url"} if self.provider == "nvml" else set())
 
 
 def parse_gpu_config(value):
