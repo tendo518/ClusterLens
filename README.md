@@ -28,6 +28,10 @@ The following images come from the built demo UI and the browser regression suit
 
 *Responsive node inventory on a narrow viewport.*
 
+![Restrained slate palette](docs/images/palette-slate.png)
+
+*The low-saturation slate palette for longer monitoring sessions.*
+
 ## Quick start
 
 Requirements are Linux, CPython 3.13, uv, just, Node.js 24, and npm.
@@ -55,7 +59,7 @@ The page validates the token through the viewer API and removes the `token` para
 - NVML temperature, utilization, memory, clocks, PCIe, ECC, and process metrics
 - Filesystem capacity, inode usage, block-device throughput, IOPS, latency, and busy time
 - SMART data from `smartctl`, smartd ATA logs, and Linux NVMe hwmon temperatures
-- Web dashboards, node inspectors, history charts, CSV exports, process views, and themes
+- Web dashboards, node inspectors, history charts, CSV exports, process views, and eight appearance palettes
 - Three read-only MCP tools for cluster overview, node metrics, and history
 - Release bundles with the backend, frontend assets, offline wheels, and standalone `agent.py`
 

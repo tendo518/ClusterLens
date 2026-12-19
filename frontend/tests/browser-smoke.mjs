@@ -119,7 +119,7 @@ try {
     await waitFor(`getComputedStyle(document.documentElement).colorScheme===${JSON.stringify(scheme)}`, `${scheme} color scheme`);
     await sleep(220); // Let existing control hover/color transitions settle.
   }
-  const paletteNames = ["green", "blue", "purple", "amber", "teal", "rose"];
+  const paletteNames = ["green", "blue", "purple", "amber", "teal", "rose", "slate", "stone"];
   async function checkAppearance(scheme, label, palette = "green") {
     const value = await appearance();
     const backgrounds = {
@@ -129,6 +129,8 @@ try {
       amber:{light:["rgb(250, 247, 240)", "#faf7f0"], dark:["rgb(30, 25, 17)", "#1e1911"]},
       teal:{light:["rgb(241, 248, 247)", "#f1f8f7"], dark:["rgb(17, 29, 28)", "#111d1c"]},
       rose:{light:["rgb(251, 245, 247)", "#fbf5f7"], dark:["rgb(33, 21, 28)", "#21151c"]},
+      slate:{light:["rgb(244, 246, 248)", "#f4f6f8"], dark:["rgb(23, 27, 33)", "#171b21"]},
+      stone:{light:["rgb(246, 245, 242)", "#f6f5f2"], dark:["rgb(29, 28, 25)", "#1d1c19"]},
     };
     assert.equal(value.scheme, scheme, label);
     assert.equal(value.palette, palette, label);
@@ -432,6 +434,8 @@ try {
   await cdp("Input.dispatchMouseEvent", {type:"mousePressed",...appearancePoint,button:"left",clickCount:1});
   await cdp("Input.dispatchMouseEvent", {type:"mouseReleased",...appearancePoint,button:"left",clickCount:1});
   assert.equal(await evaluate("document.querySelector('#appearance-panel').hidden"), false);
+  assert.equal(await evaluate("document.querySelector('.appearance-panel-title').textContent"), "界面偏好");
+  assert.equal(await evaluate("document.querySelector('.appearance-panel-hint').textContent"), "新配色降低饱和度，适合长时间查看。");
   assert.equal(await evaluate("document.activeElement.id"), "appearance-toggle", "pointer opening does not automatically focus a native mobile picker");
   await evaluate("document.body.click()");
   await click("#appearance-toggle");
@@ -575,7 +579,7 @@ try {
   assert.equal(await evaluate("getComputedStyle(document.documentElement).scrollBehavior"), "auto", "reduced motion is respected in dark mode");
   await checkBranding({root, assets, artifacts, python, token, cdp, evaluate, waitFor, waitOutput, setInput, screenshot});
   assert.deepEqual(exceptions, [], "no uncaught browser exceptions");
-  console.log("PASS: configurable branding, PNG logos, site appearance defaults / personal overrides / first paint; workspace order / native anchors / mobile offsets / scrollspy / short-page selection / layout changes / Back-Forward / keyboard focus / authenticated fragment restoration, icon-triggered appearance dropdown, keyboard / Escape / outside dismissal, saved manual/system appearance, six palettes / twelve light-dark combinations, first-paint restoration, larger responsive data text, appearance storage/sync, persistent pinned servers, keyboard/inspector pin toggles, filter isolation, storage recovery/sync, live pin status, light/dark adaptation, text/chart contrast, native controls, persistent authentication / legacy migration / independent tabs / logout synchronization / 401 cleanup / network and storage recovery / stale-response isolation, 8 nodes, filters, GPU inspector, time ranges, metrics, empty/offline history, per-host stats, CSV, users, 25/50/100-row pagination, global filtering, live page retention/clamping, empty-page boundaries, pause/manual refresh, network recovery, reduced motion and responsive layouts in both themes.");
+  console.log("PASS: configurable branding, PNG logos, site appearance defaults / personal overrides / first paint; workspace order / native anchors / mobile offsets / scrollspy / short-page selection / layout changes / Back-Forward / keyboard focus / authenticated fragment restoration, icon-triggered appearance dropdown, keyboard / Escape / outside dismissal, saved manual/system appearance, eight palettes / sixteen light-dark combinations, first-paint restoration, larger responsive data text, appearance storage/sync, persistent pinned servers, keyboard/inspector pin toggles, filter isolation, storage recovery/sync, live pin status, light/dark adaptation, text/chart contrast, native controls, persistent authentication / legacy migration / independent tabs / logout synchronization / 401 cleanup / network and storage recovery / stale-response isolation, 8 nodes, filters, GPU inspector, time ranges, metrics, empty/offline history, per-host stats, CSV, users, 25/50/100-row pagination, global filtering, live page retention/clamping, empty-page boundaries, pause/manual refresh, network recovery, reduced motion and responsive layouts in both themes.");
   console.log(`Screenshots and CSV: ${artifacts}`);
 } finally {
   socket?.close(); chrome?.kill("SIGTERM"); server?.kill("SIGTERM");

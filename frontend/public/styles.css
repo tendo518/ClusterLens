@@ -245,7 +245,7 @@
 }
 
 html {
-  --anchor-offset:28px;
+  --anchor-offset:70px;
   /* Instant native anchors remain deterministic during rapid navigation. */
   scroll-behavior:auto;
   scroll-padding-top:var(--anchor-offset);
@@ -598,6 +598,9 @@ nav {
 }
 
 .topbar {
+  position:sticky;
+  top:0;
+  z-index:15;
   height:70px;
   background:var(--surface-header);
   border-bottom:1px solid var(--line);
@@ -605,6 +608,7 @@ nav {
   align-items:center;
   justify-content:space-between;
   padding:0 36px;
+  backdrop-filter:blur(14px);
 }
 
 .breadcrumb {
@@ -3235,7 +3239,7 @@ dialog::backdrop {
 @media(max-width:460px) {
   :root {
     --sidebar:0px;
-    --anchor-offset:70px;
+    --anchor-offset:112px;
   }
   .sidebar {
     position:sticky;
@@ -3365,8 +3369,10 @@ body {font-size:14px;}
 .appearance-toggle,.logout-button {width:36px;min-height:36px;padding:0;}
 .appearance-toggle .icon,.logout-button .icon {width:20px;height:20px;}
 .appearance-toggle[aria-expanded="true"] {background:var(--green-soft);border-color:var(--green-border);color:var(--green);}
-.appearance-panel {position:absolute;z-index:30;right:0;top:calc(100% + 8px);width:232px;max-width:calc(100vw - 28px);display:grid;gap:14px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface-float);box-shadow:var(--shadow-float);color:var(--text);}
+.appearance-panel {position:absolute;z-index:30;right:0;top:calc(100% + 8px);width:248px;max-width:calc(100vw - 28px);display:grid;gap:12px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface-float);box-shadow:var(--shadow-float);color:var(--text);}
 .appearance-panel[hidden] {display:none;}
+.appearance-panel-title {margin:0;font-size:12px;font-weight:650;color:var(--ink);letter-spacing:.1px;}
+.appearance-panel-hint {margin:0;padding-top:2px;font-size:10px;line-height:1.5;color:var(--subtle);}
 .appearance-panel label {display:grid;gap:7px;font-size:12px;color:var(--muted);}
 .appearance-panel select {width:100%;min-width:0;font-size:13px;min-height:36px;padding:7px 9px;}
 .summary-top {font-size:13px;}
@@ -3455,6 +3461,9 @@ select,.custom-range input,.search-field input {font-size:13px;}
 }
 
 @media(max-width:460px) {
+  .topbar {
+    top:54px;
+  }
   .topbar-right .avatar {display:none;}
   .topbar-right {gap:7px;}
 }

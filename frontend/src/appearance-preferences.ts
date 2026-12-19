@@ -7,6 +7,8 @@ export const paletteColors = {
   amber: ["#faf7f0", "#1e1911"],
   teal: ["#f1f8f7", "#111d1c"],
   rose: ["#fbf5f7", "#21151c"],
+  slate: ["#f4f6f8", "#171b21"],
+  stone: ["#f6f5f2", "#1d1c19"],
 } as const;
 export type Theme = (typeof themes)[number];
 export type Palette = keyof typeof paletteColors;

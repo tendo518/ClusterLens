@@ -52,7 +52,9 @@ Exports use a UTF-8 BOM and stable column order for spreadsheet applications. Fo
 
 ## Appearance
 
-The page supports system, light, and dark modes plus several palettes. Site configuration controls title, brand, icon, workspace, footer, and defaults. Personal preferences stay in the local browser and do not affect other users.
+The page supports system, light, and dark modes plus eight palettes. Slate and stone use lower saturation for longer monitoring sessions. Site configuration controls title, brand, icon, workspace, footer, and defaults. Personal preferences stay in the local browser and do not affect other users.
+
+![Restrained slate palette](../images/palette-slate.png)
 
 ## Responsive layout
 

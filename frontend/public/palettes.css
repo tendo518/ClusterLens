@@ -1,7 +1,7 @@
 @charset "UTF-8";
 /* Additional palettes share neutral typography and retain amber/red alert colors.
    --green is the existing component accent token, not a fixed semantic status. */
-:root:is([data-palette="purple"], [data-palette="amber"], [data-palette="teal"], [data-palette="rose"]) {
+:root:is([data-palette="purple"], [data-palette="amber"], [data-palette="teal"], [data-palette="rose"], [data-palette="slate"], [data-palette="stone"]) {
   --bg:var(--palette-bg);
   --surface:var(--palette-surface);
   --green:var(--palette-accent);
@@ -38,7 +38,7 @@
   --toast-text:var(--ink);
 }
 
-:root[data-theme="light"]:is([data-palette="purple"], [data-palette="amber"], [data-palette="teal"], [data-palette="rose"]) {
+:root[data-theme="light"]:is([data-palette="purple"], [data-palette="amber"], [data-palette="teal"], [data-palette="rose"], [data-palette="slate"], [data-palette="stone"]) {
   --palette-surface:#fff;
   --ink:#2b2e35;
   --text:#4b505a;
@@ -58,7 +58,7 @@
   --shadow-toast:0 5px 20px #24232b20;
 }
 
-:root[data-theme="dark"]:is([data-palette="purple"], [data-palette="amber"], [data-palette="teal"], [data-palette="rose"]) {
+:root[data-theme="dark"]:is([data-palette="purple"], [data-palette="amber"], [data-palette="teal"], [data-palette="rose"], [data-palette="slate"], [data-palette="stone"]) {
   --ink:#eeeef2;
   --text:#cccbd3;
   --muted:#b3b1bd;
@@ -148,4 +148,44 @@
   --palette-soft:#452b37;
   --palette-busy:#583544;
   --palette-border:#7a4b5f;
+}
+
+:root[data-theme="light"][data-palette="slate"] {
+  --palette-bg:#f4f6f8;
+  --palette-accent:#475569;
+  --palette-hover:#334155;
+  --palette-mid:#64748b;
+  --palette-soft:#eef2f5;
+  --palette-busy:#e2e8ee;
+  --palette-border:#cbd5df;
+}
+:root[data-theme="dark"][data-palette="slate"] {
+  --palette-bg:#171b21;
+  --palette-surface:#222832;
+  --palette-accent:#b8c5d1;
+  --palette-hover:#d3dde7;
+  --palette-mid:#93a4b6;
+  --palette-soft:#2b3542;
+  --palette-busy:#374555;
+  --palette-border:#4e5d6d;
+}
+
+:root[data-theme="light"][data-palette="stone"] {
+  --palette-bg:#f6f5f2;
+  --palette-accent:#5f5b53;
+  --palette-hover:#47433c;
+  --palette-mid:#817b71;
+  --palette-soft:#efede8;
+  --palette-busy:#e4e0d8;
+  --palette-border:#d4cec1;
+}
+:root[data-theme="dark"][data-palette="stone"] {
+  --palette-bg:#1d1c19;
+  --palette-surface:#292723;
+  --palette-accent:#d0c8ba;
+  --palette-hover:#e1d9ca;
+  --palette-mid:#ada493;
+  --palette-soft:#38342d;
+  --palette-busy:#484138;
+  --palette-border:#615a4e;
 }

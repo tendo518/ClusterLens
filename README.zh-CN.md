@@ -18,6 +18,8 @@ ClusterLens 是一个面向 Linux GPU 节点的只读监控系统。节点上的
 
 ![移动端服务器列表](docs/images/mobile-servers.png)
 
+![克制的石板灰配色](docs/images/palette-slate.png)
+
 ## 快速开始
 
 需要 Linux、CPython 3.13、uv、just、Node.js 24 和 npm。
@@ -39,7 +41,7 @@ just deploy examples/deploy.json
 - NVML 支持温度、利用率、显存、时钟、PCIe、ECC 和进程数量
 - 存储支持文件系统容量、inode、块设备吞吐量、IOPS、延迟和忙碌率
 - SMART 支持 `smartctl` 直读，也支持复用 smartd ATA 日志和 Linux NVMe hwmon 温度
-- 网页支持节点状态、详情、历史趋势、CSV 导出、进程列表和主题配置
+- 网页支持节点状态、详情、历史趋势、CSV 导出、进程列表和八种配色
 - MCP 提供集群概况、节点指标和历史查询三个只读工具
 - 发布包内置后端、前端资源、依赖 wheel 和独立 `agent.py`，部署节点无需安装应用依赖
 
