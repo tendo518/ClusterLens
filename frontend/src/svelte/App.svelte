@@ -52,6 +52,7 @@
   let selectedGpu = $state<number | undefined>(undefined);
   let pinned = $state<string[]>([]);
   let toast = $state("");
+  let initialHashRestored = false;
   let appearance = $state(
     parseAppearance(localStorage.getItem("hqlab-monitor-appearance"), {
       theme: "system",
@@ -315,11 +316,14 @@
       { rootMargin: "-18% 0px -64% 0px", threshold: [0.05, 0.2, 0.5] },
     );
     sections.forEach((section) => observer.observe(section));
-    const hash = location.hash.slice(1);
-    if (hash)
-      requestAnimationFrame(() =>
-        document.getElementById(hash)?.scrollIntoView({ block: "start" }),
-      );
+    if (!initialHashRestored) {
+      initialHashRestored = true;
+      const hash = location.hash.slice(1);
+      if (hash)
+        requestAnimationFrame(() =>
+          document.getElementById(hash)?.scrollIntoView({ block: "start" }),
+        );
+    }
     return () => observer.disconnect();
   });
   $effect(() => {

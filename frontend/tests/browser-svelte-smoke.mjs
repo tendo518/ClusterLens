@@ -218,6 +218,21 @@ try {
     true,
     "process memory should be shown as an explicit used/total value",
   );
+  await evaluate("document.querySelector('a[href=\"#servers\"]').click()");
+  await sleep(300);
+  await evaluate(
+    "document.querySelector('#history').scrollIntoView({ block: 'start' })",
+  );
+  const scrollBeforeRefresh = await evaluate("window.scrollY");
+  await evaluate(
+    "document.querySelector('.new-heading-actions .new-secondary').click()",
+  );
+  await sleep(1500);
+  const scrollAfterRefresh = await evaluate("window.scrollY");
+  assert.ok(
+    Math.abs(scrollAfterRefresh - scrollBeforeRefresh) < 24,
+    `refresh changed scroll position from ${scrollBeforeRefresh} to ${scrollAfterRefresh}`,
+  );
   await screenshot("dashboard.png");
 
   await evaluate("document.querySelector('.new-node-name').click()");
