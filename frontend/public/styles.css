@@ -3956,3 +3956,69 @@ main { max-width:none; margin:0; padding:36px 36px 70px; }
 @media(max-width:640px) {
   .new-chart-layout>.new-period-stats { grid-template-columns:1fr; }
 }
+
+/* Readable type scale for the Svelte workspace */
+.new-sidebar nav a { font-size:13px; }
+.new-sidebar nav b { font-size:11px; }
+.new-nav-label { font-size:10px; }
+.new-workspace strong { font-size:13px; }
+.new-workspace small,.new-sidebar-foot { font-size:11px; }
+.new-breadcrumb,.new-date { font-size:12px; }
+.new-eyebrow { font-size:11px; }
+.new-page-subtitle { font-size:13px; }
+.new-switch { font-size:12px; }
+.new-secondary,.new-primary,.new-pagination button { font-size:13px; }
+.new-notice { font-size:13px; }
+.new-summary-grid article>span,.new-summary-top { font-size:13px; }
+.new-summary-foot { font-size:12px; }
+.new-update-line { font-size:12px; }
+.new-quick-card span { font-size:13px; }
+.new-quick-card b,.new-quick-card small { font-size:11px; }
+.new-segmented button { font-size:13px; }
+.new-section-heading h2 small,.new-panel-heading h2 small { font-size:11px; }
+.new-node-name { font-size:16px; }
+.new-node-address { font-size:12px; }
+.new-source-badge { font-size:10px; }
+.new-status { font-size:12px; }
+.new-node-model { font-size:13px; }
+.new-node-model b { font-size:11px; }
+.new-gpu-index { font-size:11px; }
+.new-gpu-grid small,.new-gpu-grid span { font-size:11px; }
+.new-gpu-grid strong { font-size:17px; }
+.new-node-resources { font-size:12px; }
+.new-node-grid article>footer,.new-detail-link { font-size:12px; }
+.new-node-warning { font-size:12px; }
+.new-node-warning-list small { font-size:11px; }
+.new-empty h3 { font-size:17px; }
+.new-empty p { font-size:13px; }
+.new-table th,.new-table td { font-size:12px; }
+.new-pagination { font-size:12px; }
+.new-page-footer { font-size:11px; }
+.new-history-host,.new-chart-legend { font-size:12px; }
+.new-custom-range label,.new-custom-range small { font-size:12px; }
+.new-chart-axis { font-size:12px; }
+.new-period-stats span,.new-period-stats small { font-size:11px; }
+.new-period-stats strong { font-size:20px; }
+.new-history-caption,.new-usage-details summary { font-size:12px; }
+.new-inspector header small,.new-detail-list dd { font-size:12px; }
+.new-inspector-body h3 { font-size:16px; }
+.new-inspector-body h3 small,.new-facts span,.new-detail-list dt { font-size:11px; }
+.new-facts strong { font-size:19px; }
+.new-inspector-gpus article header { font-size:12px; }
+.new-inspector-gpus article small,.new-subtle { font-size:11px; }
+.new-inspector-body h4 { font-size:13px; }
+.new-smart-card>header strong { font-size:13px; }
+.new-smart-card>header small,.new-smart-card>header>span { font-size:11px; }
+.new-smart-metrics dt { font-size:11px; }
+.new-smart-metrics dd { font-size:12px; }
+.new-clear-filter { font-size:12px; }
+.new-auth-card p { font-size:13px; }
+.new-auth-card label { font-size:12px; }
+.new-auth-card small { font-size:11px; }
+.new-toast { font-size:12px; }
+
+@media(max-width:420px) {
+  .new-summary-grid article>span { font-size:11px; }
+  .new-summary-foot { font-size:10px; }
+  .new-node-resources { font-size:11px; }
+}
