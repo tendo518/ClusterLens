@@ -171,7 +171,15 @@
         await loadHistory();
       }
     } catch (error) {
-      if (error instanceof AuthError) return;
+      if (error instanceof AuthError) {
+        auth.clear(false);
+        token = "";
+        overview = null;
+        history = null;
+        connected = false;
+        authError = t("app.invalidToken");
+        return;
+      }
       connected = false;
       connectionError = `${t("overview.connectionError")} ${error instanceof Error ? error.message : String(error)}`;
     } finally {
@@ -231,9 +239,6 @@
     custom?: TimeRange | null;
     host?: string;
   }) {
-    if (range.host !== undefined) historyHost = range.host;
-    if (range.hours !== undefined) historyHours = range.hours;
-    if (range.custom !== undefined) customRange = range.custom;
     if (
       range.custom &&
       !validRange(range.custom, Date.now() / 1000 + clockOffset)
@@ -241,6 +246,9 @@
       showToast(t("history.invalidRange"));
       return;
     }
+    if (range.host !== undefined) historyHost = range.host;
+    if (range.hours !== undefined) historyHours = range.hours;
+    if (range.custom !== undefined) customRange = range.custom;
     void loadHistory();
   }
   async function exportHistory() {

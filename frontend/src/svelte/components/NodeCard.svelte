@@ -161,12 +161,20 @@
     </div>
   </div>
   {#if host.warnings?.length}
-    <div class="new-node-warning">
-      <Icon name="alert" size={14} /><span>
-        {host.warnings[0]}{host.warnings.length > 1
-          ? ` · ${t("servers.moreWarnings", { count: host.warnings.length - 1 })}`
-          : ""}
-      </span>
+    <div
+      class="new-node-warning"
+      title={host.warnings.join(" · ")}
+      aria-label={host.warnings.join(" · ")}
+    >
+      <Icon name="alert" size={14} />
+      <div class="new-node-warning-list">
+        {#each host.warnings.slice(0, 2) as warning}<span>
+            {warning}
+          </span>{/each}
+        {#if host.warnings.length > 2}<small>
+            {t("servers.moreWarnings", { count: host.warnings.length - 2 })}
+          </small>{/if}
+      </div>
     </div>
   {/if}
   <footer class="new-node-footer">

@@ -193,6 +193,31 @@ try {
     await evaluate("document.documentElement.dataset.palette"),
     "green",
   );
+  assert.equal(
+    await evaluate(
+      "!/\\d{4}/.test(document.querySelector('.new-usage-details summary')?.textContent || '')",
+    ),
+    true,
+    "history summary should not repeat the selected date range",
+  );
+  const chartBox = await evaluate(
+    "(() => { const chart = document.querySelector('.new-trend-chart')?.getBoundingClientRect(); return chart ? { width: chart.width, height: chart.height } : null; })()",
+  );
+  assert.ok(
+    chartBox?.width > 500,
+    "history chart should use the available width",
+  );
+  assert.ok(
+    chartBox?.height >= 280,
+    "history chart should keep a usable height",
+  );
+  assert.equal(
+    await evaluate(
+      "!!document.querySelector('.new-process-table .new-memory-cell') && !document.querySelector('.new-process-table .new-memory-cell i')",
+    ),
+    true,
+    "process memory should be shown as an explicit used/total value",
+  );
   await screenshot("dashboard.png");
 
   await evaluate("document.querySelector('.new-node-name').click()");

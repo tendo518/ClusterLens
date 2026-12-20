@@ -416,9 +416,6 @@
     <summary>
       <span>
         {t("history.nodeStats")}
-        {history
-          ? `· ${dateTime(history.start)} — ${dateTime(history.end)}`
-          : ""}
       </span><span>{t("history.expand")}</span>
     </summary>
     <div class="new-table-wrap">

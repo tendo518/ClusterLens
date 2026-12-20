@@ -116,11 +116,9 @@
                 <span class="new-type-tag">{row.type || "—"}</span>
               </td><td>
                 <div class="new-memory-cell">
-                  <span>{gpuMemory(row.memory_mb)}</span><i>
-                    <em
-                      style={`width:${Math.min(100, Math.max(0, row.capacity ? (Number(row.memory_mb) / row.capacity) * 100 : 0))}%`}
-                    ></em>
-                  </i>
+                  <span>
+                    {gpuMemory(row.memory_mb)} / {gpuMemory(row.capacity)}
+                  </span>
                 </div>
               </td>
             </tr>{/each}{:else}<tr>
