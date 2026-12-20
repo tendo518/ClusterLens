@@ -1,5 +1,5 @@
 import { get } from "svelte/store";
-import { language } from "./i18n.ts";
+import { language, t } from "./i18n.ts";
 
 export const finite = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
@@ -50,6 +50,54 @@ export function ago(value: unknown) {
   return `${Math.floor(seconds / 86400)} 天前`;
 }
 export const statusLabel = (status: string) =>
-  ({ online: "正常", warning: "需关注", offline: "离线", pending: "待上报" })[
-    status
-  ] || status;
+  ({
+    online: t("servers.healthy"),
+    warning: t("servers.warning"),
+    offline: t("servers.offline"),
+    pending: t("servers.pending"),
+  })[status] || status;
+
+export const statusKey = (status: string) =>
+  ({
+    online: "online",
+    warning: "warning",
+    offline: "offline",
+    pending: "pending",
+  })[status] || status;
+
+export const gpuProviderLabel = (provider?: string) =>
+  provider === "dcgm" ? "DCGM" : provider === "nvml" ? "NVML" : "NVIDIA-SMI";
+
+export const initials = (value: unknown) =>
+  String(value || "?")
+    .slice(0, 2)
+    .toUpperCase();
+
+export function uptime(seconds: unknown) {
+  if (!finite(seconds)) return "—";
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return days ? `${days}d ${hours}h` : `${hours}h ${minutes}m`;
+}
+
+export function shortTime(value: unknown) {
+  return finite(value)
+    ? new Date(value * 1000).toLocaleTimeString(locale(), {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false,
+      })
+    : "—";
+}
+
+export function dateInput(date: Date) {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
+}
+
+export function ratePair(read: unknown, write: unknown) {
+  return `${rate(read)} / ${rate(write)}`;
+}

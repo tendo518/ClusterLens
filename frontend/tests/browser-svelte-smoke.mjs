@@ -207,6 +207,46 @@ try {
   await waitFor("!document.querySelector('.new-inspector')", "inspector close");
 
   await evaluate(
+    "document.querySelector('#servers .new-node-card .new-pin').click()",
+  );
+  await waitFor(
+    "document.querySelectorAll('#pinned-servers .new-node-card').length === 1",
+    "pinned server section",
+  );
+  await evaluate("document.querySelector('#servers .new-gpu-tile').click()");
+  await waitFor("!!document.querySelector('.new-inspector')", "GPU inspector");
+  assert.equal(
+    await evaluate("!!document.querySelector('#detail-processes select')"),
+    true,
+  );
+  await evaluate(
+    "document.querySelector('.new-inspector .new-icon-button').click()",
+  );
+  await waitFor(
+    "!document.querySelector('.new-inspector')",
+    "GPU inspector close",
+  );
+
+  await evaluate(
+    "Array.from(document.querySelectorAll('.new-history-toolbar .new-segmented button')).at(-1).click()",
+  );
+  await waitFor(
+    "!!document.querySelector('.new-custom-range')",
+    "custom history range",
+  );
+  assert.equal(
+    await evaluate("!!document.querySelector('.new-history-host select')"),
+    true,
+  );
+  assert.equal(
+    await evaluate("!!document.querySelector('#processes select')"),
+    true,
+  );
+  await evaluate(
+    "document.querySelector('#processes select').value = '50'; document.querySelector('#processes select').dispatchEvent(new Event('change', { bubbles: true }))",
+  );
+
+  await evaluate(
     "document.querySelector('button[aria-label=\"退出登录\"]').click()",
   );
   await waitFor(

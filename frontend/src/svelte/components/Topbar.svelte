@@ -1,9 +1,11 @@
 <script lang="ts">
   import { language, setLanguage, t } from "../lib/i18n.ts";
   import type { Palette, Theme } from "../../appearance-preferences.ts";
+  import Icon from "./Icon.svelte";
   interface Props {
     theme?: Theme;
     palette?: Palette;
+    avatar?: string;
     onTheme: (value: Theme) => void;
     onPalette: (value: Palette) => void;
     onLogout: () => void;
@@ -11,20 +13,21 @@
   let {
     theme = "system",
     palette = "green",
+    avatar = "CL",
     onTheme,
     onPalette,
     onLogout,
   }: Props = $props();
   let open = $state(false);
-  const paletteNames: [Palette, string][] = [
-    ["green", "绿色"],
-    ["blue", "蓝色"],
-    ["purple", "紫色"],
-    ["amber", "琥珀色"],
-    ["teal", "青色"],
-    ["rose", "玫瑰色"],
-    ["slate", "石板灰"],
-    ["stone", "砂岩灰"],
+  const paletteNames: Palette[] = [
+    "green",
+    "blue",
+    "purple",
+    "amber",
+    "teal",
+    "rose",
+    "slate",
+    "stone",
   ];
   function changeLanguage(value: string) {
     if (value !== "en" && value !== "zh-CN") return;
@@ -35,7 +38,9 @@
 
 <header class="new-topbar">
   <div class="new-breadcrumb">
-    {t("app.workspace")} <span>›</span> <strong>{t("app.monitoring")}</strong>
+    <span>{t("app.workspace")}</span><Icon name="chevron" size={13} /><strong>
+      {t("app.monitoring")}
+    </strong>
   </div>
   <div class="new-top-actions">
     <span class="new-date">
@@ -43,6 +48,7 @@
         year: "numeric",
         month: "short",
         day: "numeric",
+        weekday: "short",
       })}
     </span>
     <div class="new-appearance">
@@ -52,10 +58,8 @@
         aria-expanded={open}
         onclick={() => (open = !open)}
       >
-        ◐
-      </button>
-      {#if open}
-        <div
+        <Icon name="palette" size={17} />
+      </button>{#if open}<div
           class="new-appearance-panel"
           role="dialog"
           aria-label={t("app.appearance")}
@@ -84,10 +88,8 @@
                   (event.currentTarget as HTMLSelectElement).value as Palette,
                 )}
             >
-              {#each paletteNames as [value, label]}<option {value}>
-                  {t(`palette.${value}`) === `palette.${value}`
-                    ? label
-                    : t(`palette.${value}`)}
+              {#each paletteNames as value}<option {value}>
+                  {t(`palette.${value}`)}
                 </option>{/each}
             </select>
           </label>
@@ -106,15 +108,17 @@
               </option>
             </select>
           </label>
-        </div>
-      {/if}
+          <p>{t("app.paletteHint")}</p>
+        </div>{/if}
     </div>
     <button
       class="new-icon-button"
       aria-label={t("app.logout")}
+      title={t("app.logoutHint")}
       onclick={onLogout}
     >
-      ↪
+      <Icon name="logout" size={17} />
     </button>
+    <span class="new-avatar">{avatar}</span>
   </div>
 </header>
