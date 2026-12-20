@@ -42,6 +42,7 @@ just deploy examples/deploy.json
 - 存储支持文件系统容量、inode、块设备吞吐量、IOPS、延迟和忙碌率
 - SMART 支持 `smartctl` 直读，也支持复用 smartd ATA 日志和 Linux NVMe hwmon 温度
 - 网页支持节点状态、详情、历史趋势、CSV 导出、进程列表和八种配色
+- 前端采用 Svelte 5 + Vite，组件、状态、语言目录和浏览器冒烟测试分层维护
 - MCP 提供集群概况、节点指标和历史查询三个只读工具
 - 发布包内置后端、前端资源、依赖 wheel 和独立 `agent.py`，部署节点无需安装应用依赖
 

@@ -1,4 +1,5 @@
 import { defineConfig } from "vite";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { fileURLToPath } from "node:url";
 
 // Deliberately retain the backend's stable five-file asset contract. HTML is a
@@ -7,10 +8,11 @@ export default defineConfig({
   envDir: false,
   envPrefix: [],
   publicDir: "public",
+  plugins: [svelte()],
   build: {
     target: "es2022",
     lib: {
-      entry: fileURLToPath(new URL("./src/app.ts", import.meta.url)),
+      entry: fileURLToPath(new URL("./src/main.ts", import.meta.url)),
       formats: ["iife"],
       name: "Monitor",
       fileName: () => "app.js",

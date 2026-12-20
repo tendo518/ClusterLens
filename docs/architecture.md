@@ -20,6 +20,12 @@ Monitor Server
 
 Reporter 和中心通过公开 JSON 契约通信。Reporter 不导入后端包，中心不依赖节点上的 Python 第三方包。
 
+## 前端边界
+
+浏览器入口是 `frontend/src/main.ts`。Vite 将 `frontend/src/svelte/` 下的 Svelte 5 组件编译为稳定的 `/app.js` 资源。`App.svelte` 负责认证、轮询、URL token 消费、外观偏好、历史导出和分区导航。功能组件通过类型化 props 接收数据和回调。格式化、API 访问和语言目录单独放置，视图只负责渲染。
+
+HTML 文档仍由服务端持有。它只包含启动脚本、样式表、`#app` 挂载点和品牌占位符。部署时的 UI 配置与阻塞式外观脚本因此可以独立于编译后的组件资源。
+
 ## 后端边界
 
 - `api` 负责 HTTP、认证依赖、请求体限制和响应格式

@@ -17,13 +17,16 @@ function run(script, ...args) {
   const result = spawnSync(
     process.execPath,
     [join(root, "node_modules", script), ...args],
-    { cwd: root, stdio: "inherit" },
+    { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
   );
+  if (result.stdout) process.stdout.write(result.stdout);
+  if (result.stderr) process.stderr.write(result.stderr);
   if (result.error) throw result.error;
   if (result.status !== 0)
     throw new Error(`${script} failed (${result.status ?? result.signal})`);
 }
 run("typescript/bin/tsc", "--noEmit");
+run("svelte-check/bin/svelte-check", "--tsconfig", "tsconfig.json");
 run("vite/bin/vite.js", "build");
 run("vite/bin/vite.js", "build", "--config", "vite.appearance.config.ts");
 const inputs = snapshotInputs(root),
