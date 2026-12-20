@@ -464,7 +464,7 @@
                   {pct(row.coverage, 1)}
                 </td>
               </tr>{/each}{:else}<tr>
-              <td colspan="8" class="new-table-empty">
+              <td colspan="7" class="new-table-empty">
                 {t("history.noStats")}
               </td>
             </tr>{/if}
