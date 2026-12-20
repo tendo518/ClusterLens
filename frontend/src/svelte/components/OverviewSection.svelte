@@ -1,14 +1,7 @@
 <script lang="ts">
   import type { Host, Overview } from "../../types.ts";
   import { t } from "../lib/i18n.ts";
-  import {
-    ago,
-    finite,
-    gpuProviderLabel,
-    num,
-    pct,
-    shortTime,
-  } from "../lib/format.ts";
+  import { ago, finite, num, pct, shortTime } from "../lib/format.ts";
   import {
     allProcesses,
     available,
@@ -145,6 +138,12 @@
   {#if connectionError}<div class="new-notice new-notice-error" role="alert">
       <Icon name="alert" size={15} /><span>{connectionError}</span>
     </div>{/if}
+  <PinnedSection
+    hosts={pinnedHosts}
+    onOpen={onOpenNode}
+    {onPin}
+    onChoose={onChooseServers}
+  />
   <div class="new-summary-grid">
     <article>
       <div class="new-summary-top">
@@ -232,30 +231,4 @@
       )}
     </span>
   </div>
-  <div class="new-quick-grid">
-    {#each online.slice(0, 4) as host (host.name)}<button
-        class="new-quick-card"
-        onclick={() => onOpenNode(host)}
-      >
-        <span>
-          <i class={`new-quick-status ${host.status}`}></i>{host.name}
-        </span><b>
-          {host.status === "online"
-            ? t("servers.healthy")
-            : t("servers.warning")}
-        </b><small>
-          {t("overview.gpuNode", {
-            count: host.gpus.length,
-            address: host.address,
-          })} · {gpuProviderLabel(host.gpu_provider)}
-        </small>
-      </button>{/each}
-  </div>
 </section>
-
-<PinnedSection
-  hosts={pinnedHosts}
-  onOpen={onOpenNode}
-  {onPin}
-  onChoose={onChooseServers}
-/>

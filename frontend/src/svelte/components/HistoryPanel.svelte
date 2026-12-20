@@ -298,96 +298,113 @@
   {#if error}<div class="new-inline-error" role="alert">
       <Icon name="alert" size={14} />{error}
     </div>{/if}
-  {#if loading}<div class="new-chart-empty">
-      <span class="new-spinner"></span>{t("history.loading")}
-    </div>{:else if !history || !values.some( (point) => seriesKeys.some( (key) => finite(point[key]) ) )}<div
-      class="new-chart-empty"
-    >
-      <Icon name="chart" size={23} /><strong>
-        {t("history.empty")}
-      </strong><small>{t("history.emptyHint")}</small>
-    </div>{:else}<div class="new-chart-wrap">
-      <svg
-        class="new-trend-chart"
-        viewBox="0 0 1000 280"
-        role="img"
-        aria-label={t("history.chartLabel")}
-        onmousemove={hover}
-        onmouseleave={() => (hoverIndex = null)}
+  <div class="new-chart-layout">
+    {#if loading}<div class="new-chart-empty">
+        <span class="new-spinner"></span>{t("history.loading")}
+      </div>{:else if !history || !values.some( (point) => seriesKeys.some( (key) => finite(point[key]) ) )}<div
+        class="new-chart-empty"
       >
-        {#each [0, 25, 50, 75, 100] as tick}<line
-            class="new-chart-grid"
-            x1="72"
-            x2="972"
-            y1={y(metric === "storage" ? (max * tick) / 100 : tick)}
-            y2={y(metric === "storage" ? (max * tick) / 100 : tick)}
-          /><text
-            class="new-chart-axis"
-            x="62"
-            y={y(metric === "storage" ? (max * tick) / 100 : tick) + 4}
-            text-anchor="end"
-          >
-            {metric === "storage" ? rate((max * tick) / 100) : `${tick}%`}
-          </text>{/each}{#each segments(seriesKeys[1]) as line}<path
-            class="new-chart-secondary"
-            d={path(line)}
-          />{/each}{#each segments(seriesKeys[0]) as line}<path
-            class="new-chart-primary"
-            d={path(line)}
-          />{/each}{#each [0, 1, 2, 3, 4] as index}<text
-            class="new-chart-axis"
-            x={72 + index * 225}
-            y="274"
-            text-anchor={index === 0 ? "start" : index === 4 ? "end" : "middle"}
-          >
-            {history
-              ? new Date(
-                  (history.start +
-                    ((history.end - history.start) * index) / 4) *
-                    1000,
-                ).toLocaleTimeString(undefined, {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  hour12: false,
-                })
-              : ""}
-          </text>{/each}{#if hoverPoint}<line
-            class="new-chart-hover"
-            x1={x(hoverPoint.ts)}
-            x2={x(hoverPoint.ts)}
-            y1="20"
-            y2="252"
-          /><circle
-            class="new-chart-dot"
-            cx={x(hoverPoint.ts)}
-            cy={y(hoverPoint[seriesKeys[0]])}
-            r="4"
-          />{/if}
-      </svg>{#if hoverPoint}<div
-          class="new-chart-tooltip"
-          style={`left:${Math.min(82, Math.max(8, x(hoverPoint.ts) / 10 - 5))}%`}
+        <Icon name="chart" size={23} /><strong>
+          {t("history.empty")}
+        </strong><small>{t("history.emptyHint")}</small>
+      </div>{:else}<div class="new-chart-wrap">
+        <svg
+          class="new-trend-chart"
+          viewBox="0 0 1000 280"
+          role="img"
+          aria-label={t("history.chartLabel")}
+          onmousemove={hover}
+          onmouseleave={() => (hoverIndex = null)}
         >
-          <strong>{dateTime(hoverPoint.ts)}</strong><span>
-            {legends[0]}
-            <b>
-              {storage
-                ? rate(hoverPoint[seriesKeys[0]])
-                : pct(hoverPoint[seriesKeys[0]], 1)}
-            </b>
-          </span><span>
-            {legends[1]}
-            <b>
-              {storage
-                ? rate(hoverPoint[seriesKeys[1]])
-                : pct(hoverPoint[seriesKeys[1]], 1)}
-            </b>
-          </span>
-        </div>{/if}
-    </div>{/if}
-  <div class="new-period-stats">
-    {#each stats as stat}<div>
-        <span>{stat[0]}</span><strong>{stat[1]}</strong><small>{stat[2]}</small>
-      </div>{/each}
+          <defs>
+            <linearGradient id="new-chart-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" class="new-chart-fill-start" />
+              <stop offset="100%" class="new-chart-fill-end" />
+            </linearGradient>
+          </defs>
+          {#each [0, 25, 50, 75, 100] as tick}<line
+              class="new-chart-grid"
+              x1="72"
+              x2="972"
+              y1={y(metric === "storage" ? (max * tick) / 100 : tick)}
+              y2={y(metric === "storage" ? (max * tick) / 100 : tick)}
+            /><text
+              class="new-chart-axis"
+              x="62"
+              y={y(metric === "storage" ? (max * tick) / 100 : tick) + 4}
+              text-anchor="end"
+            >
+              {metric === "storage" ? rate((max * tick) / 100) : `${tick}%`}
+            </text>{/each}{#each segments(seriesKeys[1]) as line}<path
+              class="new-chart-secondary"
+              d={path(line)}
+            />{/each}{#each segments(seriesKeys[0]) as line}<path
+              class="new-chart-area"
+              d={`${path(line)} L${line[line.length - 1][0].toFixed(1)},252 L${line[0][0].toFixed(1)},252 Z`}
+            /><path
+              class="new-chart-primary"
+              d={path(line)}
+            />{/each}{#each [0, 1, 2, 3, 4] as index}<text
+              class="new-chart-axis"
+              x={72 + index * 225}
+              y="274"
+              text-anchor={index === 0
+                ? "start"
+                : index === 4
+                  ? "end"
+                  : "middle"}
+            >
+              {history
+                ? new Date(
+                    (history.start +
+                      ((history.end - history.start) * index) / 4) *
+                      1000,
+                  ).toLocaleTimeString(undefined, {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    hour12: false,
+                  })
+                : ""}
+            </text>{/each}{#if hoverPoint}<line
+              class="new-chart-hover"
+              x1={x(hoverPoint.ts)}
+              x2={x(hoverPoint.ts)}
+              y1="20"
+              y2="252"
+            /><circle
+              class="new-chart-dot"
+              cx={x(hoverPoint.ts)}
+              cy={y(hoverPoint[seriesKeys[0]])}
+              r="4"
+            />{/if}
+        </svg>{#if hoverPoint}<div
+            class="new-chart-tooltip"
+            style={`left:${Math.min(82, Math.max(8, x(hoverPoint.ts) / 10 - 5))}%`}
+          >
+            <strong>{dateTime(hoverPoint.ts)}</strong><span>
+              {legends[0]}
+              <b>
+                {storage
+                  ? rate(hoverPoint[seriesKeys[0]])
+                  : pct(hoverPoint[seriesKeys[0]], 1)}
+              </b>
+            </span><span>
+              {legends[1]}
+              <b>
+                {storage
+                  ? rate(hoverPoint[seriesKeys[1]])
+                  : pct(hoverPoint[seriesKeys[1]], 1)}
+              </b>
+            </span>
+          </div>{/if}
+      </div>{/if}
+    <div class="new-period-stats">
+      {#each stats as stat}<div>
+          <span>{stat[0]}</span><strong>{stat[1]}</strong><small>
+            {stat[2]}
+          </small>
+        </div>{/each}
+    </div>
   </div>
   <div class="new-history-caption">
     <Icon name="info" size={13} /><span>

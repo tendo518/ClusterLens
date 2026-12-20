@@ -56,13 +56,12 @@
         <option value="offline">{t("servers.offline")}</option>
         <option value="pending">{t("servers.pending")}</option>
       </select>
-      <button
-        class="new-clear-filter"
-        disabled={!search && status === "all"}
-        onclick={clearFilters}
-      >
-        {t("servers.clear")}
-      </button>
+      {#if search || status !== "all"}<button
+          class="new-clear-filter"
+          onclick={clearFilters}
+        >
+          {t("servers.clear")}
+        </button>{/if}
     </div>
   </div>
   {#if !filtered.length}
