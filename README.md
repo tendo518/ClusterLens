@@ -60,7 +60,6 @@ The page validates the token through the viewer API and removes the `token` para
 - Filesystem capacity, inode usage, block-device throughput, IOPS, latency, and busy time
 - SMART data from `smartctl`, smartd ATA logs, and Linux NVMe hwmon temperatures
 - Web dashboards, node inspectors, history charts, CSV exports, process views, and eight appearance palettes
-- Svelte 5 + Vite frontend with typed components, English/Simplified Chinese catalogs, and staged browser smoke coverage
 - Three read-only MCP tools for cluster overview, node metrics, and history
 - Release bundles with the backend, frontend assets, offline wheels, and standalone `agent.py`
 

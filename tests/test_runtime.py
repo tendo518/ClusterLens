@@ -363,9 +363,32 @@ class HTTPTests(unittest.TestCase):
         ):
             with self.subTest(phrase=phrase):
                 self.assertNotIn(phrase, body)
-        self.assertIn('id="app"', body)
-        self.assertIn('src="/app.js"', body)
+        for control in (
+            "refresh-button",
+            "pinned-servers",
+            "server-search",
+            "status-filter",
+            "history",
+            "processes",
+            "process-footer",
+            "process-page-size",
+            "process-pagination",
+            "process-page-info",
+            "process-next",
+            "appearance-toggle",
+            "appearance-panel",
+            "appearance-theme",
+            "appearance-palette",
+        ):
+            with self.subTest(control=control):
+                self.assertIn(f'id="{control}"', body)
+        self.assertIn("仅统计有效采样", body)
         self.assertIn('href="/palettes.css"', body)
+        self.assertIn('aria-controls="appearance-panel"', body)
+        self.assertIn('aria-expanded="false"', body)
+        self.assertIn('role="dialog" aria-label="外观设置" hidden', body)
+        for palette in ("green", "blue", "purple", "amber", "teal", "rose"):
+            self.assertIn(f'<option value="{palette}">', body)
         self.assertLess(
             body.index('src="/appearance.js"'), body.index('href="/styles.css"')
         )
@@ -373,16 +396,17 @@ class HTTPTests(unittest.TestCase):
     def test_workspace_navigation_matches_page_order(self):
         with self.get("/", token=False) as response:
             body = response.read().decode()
-        with self.get("/app.js", token=False) as response:
-            bundle = response.read().decode()
-        sections = re.findall(r'id="(overview|history|servers|processes)"', bundle)
+        sections = re.findall(r'data-nav="([^"]+)"', body)
         self.assertEqual(sections, ["overview", "history", "servers", "processes"])
-        positions = [bundle.index(f'id="{section}"') for section in sections]
+        positions = [body.index(f'id="{section}"') for section in sections]
         self.assertEqual(positions, sorted(positions))
         for section in sections:
             with self.subTest(section=section):
-                self.assertEqual(bundle.count(f'id="{section}"'), 1)
-                self.assertIn(f'href="#{section}"', bundle)
+                self.assertEqual(body.count(f'id="{section}"'), 1)
+                self.assertIn(f'href="#{section}" data-nav="{section}"', body)
+                self.assertIn(f'id="{section}-title" tabindex="-1"', body)
+        self.assertEqual(body.count('aria-current="location"'), 1)
+        self.assertIn('data-nav="overview" aria-current="location"', body)
 
     def test_history_rejects_bad_ranges_and_hosts(self):
         for query in (

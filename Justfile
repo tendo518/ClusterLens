@@ -58,6 +58,7 @@ frontend-test:
 
 browser-test: assets
     npm --prefix frontend run test:browser
+    npm --prefix frontend run test:detail
 
 check:
     npm --prefix frontend run typecheck

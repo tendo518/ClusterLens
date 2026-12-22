@@ -5,11 +5,8 @@ This is the current layout, not a future migration plan.
 ```text
 backend/src/monitor/       central server
 backend/tests/             backend tests
-frontend/src/main.ts       Vite entry that mounts the Svelte application
-frontend/src/svelte/       Svelte 5 application shell, components, and stores
-frontend/src/locales/      English and Simplified Chinese catalogs
-frontend/public/           server-owned HTML template and shared visual tokens
-frontend/tests/            frontend unit and browser tests
+frontend/src/              TypeScript page and view modules
+frontend/tests/            frontend and browser tests
 node_reporter/python/      standalone node Reporter
 node_reporter/tests/       Reporter tests
 project_tools/             configuration, release, deploy, and schema CLI

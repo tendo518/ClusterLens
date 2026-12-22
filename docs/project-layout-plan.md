@@ -5,11 +5,8 @@
 ```text
 backend/src/monitor/       中心服务
 backend/tests/              后端测试
-frontend/src/main.ts        Vite 入口，挂载 Svelte 应用
-frontend/src/svelte/        Svelte 5 页面、组件和 stores
-frontend/src/locales/       中文和英文语言目录
-frontend/public/            服务端 HTML 模板和共享视觉 token
-frontend/tests/             前端单元测试和浏览器测试
+frontend/src/               TypeScript 页面和视图
+frontend/tests/             前端和浏览器测试
 node_reporter/python/      独立节点 Reporter
 node_reporter/tests/       Reporter 测试
 project_tools/              配置、发布、部署和 schema CLI

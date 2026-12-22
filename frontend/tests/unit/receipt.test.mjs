@@ -58,6 +58,7 @@ test("failed typecheck or bundle invalidates older receipt, never publishing par
     writeFileSync(app, 'const invalid: number = "string";');
     const typeFailure = build();
     assert.notEqual(typeFailure.status, 0);
+    assert.match(typeFailure.stdout, /not assignable/);
     assert.equal(existsSync(receipt), false);
     cpSync(join(root, "src/app.ts"), app);
     // Type-correct config with a failing final bundle, after app.js has built.
@@ -68,6 +69,7 @@ test("failed typecheck or bundle invalidates older receipt, never publishing par
     writeFileSync(receipt, '{"old":"receipt"}');
     const bundleFailure = build();
     assert.notEqual(bundleFailure.status, 0);
+    assert.match(bundleFailure.stderr, /fixture build failure/);
     assert.equal(existsSync(join(scratch, "dist/app.js")), true);
     assert.equal(existsSync(receipt), false);
     assert.equal(existsSync(`${receipt}.tmp`), false);

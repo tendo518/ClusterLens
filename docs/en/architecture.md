@@ -20,12 +20,6 @@ Monitor Server
 
 The Reporter and server communicate through public JSON contracts. The Reporter does not import the backend package, and the server does not require third-party Python packages on nodes.
 
-## Frontend boundaries
-
-The browser entry is `frontend/src/main.ts`. Vite compiles the Svelte 5 component tree under `frontend/src/svelte/` into the stable `/app.js` asset. `App.svelte` owns authentication, polling, URL-token consumption, appearance preferences, history export, and section navigation. Feature components receive typed data and callbacks through props. Formatting, API access, and language catalogs live in separate modules so views remain focused on rendering.
-
-The HTML document remains a server-owned template. It contains only the boot script, stylesheets, the `#app` mount point, and branding placeholders. This keeps deployment-time UI configuration and the blocking appearance script independent from the compiled component bundle.
-
 ## Backend boundaries
 
 - `api` owns HTTP, authentication dependencies, request limits, and response formats
